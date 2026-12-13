@@ -6,7 +6,7 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato | Note |
 |---|---|---|---|---|
-| F0.1 | Analisi repository, ambiente, RicettaQuadra | — | done | repo vuoto; RicettaQuadra letto in sola lettura (D-012) |
+| F0.1 | Analisi repository, ambiente, RicettaQuadra | — | done | repo vuoto; RicettaQuadra (PROGETTO_FOOD_COST, confermato) letto in sola lettura, mai modificato (D-012) |
 | F0.2 | Brief e matrice requisiti → task → verifica | F0.1 | done | `PROJECT_BRIEF.md` |
 | F0.3 | Stack, moduli, tenancy, auth, domini, storage, code | F0.1 | done | `ARCHITECTURE.md` §1–6 |
 | F0.4 | Modello dati, stati, flusso vendita, decisioni | F0.3 | done | `ARCHITECTURE.md` §7–9, `DECISIONS.md` |

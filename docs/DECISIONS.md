@@ -43,8 +43,8 @@ Veicolo fisico (`vehicles`) ≠ ciclo di stock (`stock_entries`, acquisto/costi/
 ## D-011 — Tenant «pending» invisibile
 Un tenant creato ma non attivato non risolve nessun host (404), così si possono preparare domini e admin prima del go-live.
 
-## D-012 — RicettaQuadra = repository `PROGETTO_FOOD_COST` (assunzione)
-Il repository analizzato in sola lettura è `stefanoiannazzo-private/PROGETTO_FOOD_COST` (README «Food Cost», COMETOWEB). Si assume che sia RicettaQuadra; nessun file, dato o credenziale è stato copiato. Principi ripresi: database condiviso con ID azienda, 404 su ID di altre aziende, nessuna registrazione pubblica, amministratore di piattaforma che crea le aziende, link d'invito consegnabile a mano senza SMTP, seed demo che rifiuta la produzione, coda su database, documento di verifiche con esiti reali. Differenze: tenant da host (non da sessione), superadmin in tabella separata, Laravel/MySQL invece di Fastify/PostgreSQL.
+## D-012 — RicettaQuadra = repository `PROGETTO_FOOD_COST` (confermato dal committente il 13/12/2026)
+Il repository analizzato in sola lettura è `stefanoiannazzo-private/PROGETTO_FOOD_COST` (README «Food Cost», COMETOWEB). Confermato che è RicettaQuadra: va usato solo come spunto, in sola lettura, e non va mai modificato né eliminato. Tutto il codice di questo progetto sta in `gestionale-auto`; nessun file, dato o credenziale è stato copiato. Principi ripresi: database condiviso con ID azienda, 404 su ID di altre aziende, nessuna registrazione pubblica, amministratore di piattaforma che crea le aziende, link d'invito consegnabile a mano senza SMTP, seed demo che rifiuta la produzione, coda su database, documento di verifiche con esiti reali. Differenze: tenant da host (non da sessione), superadmin in tabella separata, Laravel/MySQL invece di Fastify/PostgreSQL.
 
 ## D-013 — Gestionale e superadmin non indicizzabili
 Header `X-Robots-Tag: noindex, nofollow` e meta robots. Il sito pubblico avrà SEO propria in Fase 9; fino ad allora anche il segnaposto è `noindex`.
