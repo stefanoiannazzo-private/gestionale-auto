@@ -1,6 +1,6 @@
 name: deploy
 
-# Rilascio sul server di produzione (davidegallogarage.com). Solo manuale: Actions › deploy › Run workflow.
+# Rilascio sul server di produzione (davidegallogarage.it). Solo manuale: Actions › deploy › Run workflow.
 # Segreti richiesti (Settings › Secrets and variables › Actions):
 #   DEPLOY_HOST         IP o nome del server
 #   DEPLOY_USER         utente SSH sul server (es. deploy)

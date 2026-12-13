@@ -1,4 +1,4 @@
-# Pubblicare il gestionale su davidegallogarage.com (server VPS con Docker)
+# Pubblicare il gestionale su davidegallogarage.it (server VPS con Docker)
 
 Stessa impostazione di RicettaQuadra: un server Linux con Docker, HTTPS automatico, backup giornalieri. Con `deploy/docker/docker-compose.yml` partono insieme:
 
@@ -12,14 +12,14 @@ Stessa impostazione di RicettaQuadra: un server Linux con Docker, HTTPS automati
 | `backup` | ogni 24 ore copia database e file privati in `deploy/docker/backups/` (ultime 14) |
 
 Indirizzi finali:
-- `https://davidegallogarage.com`: sito pubblico (`www.` porta qui)
-- `https://davidegallogarage.com/gestionale`: gestionale del rivenditore
-- `https://admin.davidegallogarage.com/admin`: area COMETOWEB (superadmin)
+- `https://davidegallogarage.it`: sito pubblico (`www.` porta qui)
+- `https://davidegallogarage.it/gestionale`: gestionale del rivenditore
+- `https://admin.davidegallogarage.it/admin`: area COMETOWEB (superadmin)
 
 ## 1. Cosa serve
 1. **Server VPS Linux** (es. Aruba Cloud VPS): Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB disco, IP pubblico e accesso SSH come root.
-2. **Il dominio** `davidegallogarage.com`, attivo.
-3. **Una casella email del dominio** per l'invio (es. `noreply@davidegallogarage.com` su Aruba: server `smtps.aruba.it`, porta 465).
+2. **Il dominio** `davidegallogarage.it`, attivo.
+3. **Una casella email del dominio** per l'invio (es. `noreply@davidegallogarage.it` su Aruba: server `smtps.aruba.it`, porta 465).
 
 > Se sullo stesso server gira già RicettaQuadra, le porte 80 e 443 sono occupate dal suo Caddy: vedi la sezione 11 prima di continuare.
 
@@ -27,11 +27,11 @@ Indirizzi finali:
 
 | Tipo | Nome | Valore |
 |---|---|---|
-| A | `@` (davidegallogarage.com) | IP del server |
+| A | `@` (davidegallogarage.it) | IP del server |
 | A | `www` | IP del server |
 | A | `admin` | IP del server |
 
-Lasciare invariati i record MX della posta. Verifica: `ping davidegallogarage.com` risponde con l'IP del server (da pochi minuti a qualche ora).
+Lasciare invariati i record MX della posta. Verifica: `ping davidegallogarage.it` risponde con l'IP del server (da pochi minuti a qualche ora).
 
 ## 3. Preparare il server (una sola volta)
 ```bash
@@ -79,13 +79,13 @@ La prima costruzione richiede alcuni minuti. I certificati HTTPS vengono emessi 
 ```bash
 docker compose exec app php artisan platform:create-superadmin tua-email@cometoweb.it --name="Nome Cognome"
 ```
-La password viene chiesta e non compare a schermo. Poi su `https://admin.davidegallogarage.com/admin`:
-1. **Nuovo tenant**: nome «Davide Gallo Garage», tipo dominio **personalizzato**, host `davidegallogarage.com`, email dell'amministratore (Davide). Parte il link di attivazione.
-2. Nella scheda del tenant: aggiungi `www.davidegallogarage.com`, «Segna verificato» su entrambi i domini, `davidegallogarage.com` come principale, poi **Attiva**.
+La password viene chiesta e non compare a schermo. Poi su `https://admin.davidegallogarage.it/admin`:
+1. **Nuovo tenant**: nome «Davide Gallo Garage», tipo dominio **personalizzato**, host `davidegallogarage.it`, email dell'amministratore (Davide). Parte il link di attivazione.
+2. Nella scheda del tenant: aggiungi `www.davidegallogarage.it`, «Segna verificato» su entrambi i domini, `davidegallogarage.it` come principale, poi **Attiva**.
 3. Davide attiva l'account dal link, entra su `/gestionale`, compila Impostazioni (dati, logo, testi privacy e cookie) e inserisce i veicoli.
 
 ## 8. Controlli
-- `https://davidegallogarage.com` mostra il sito; `https://www.davidegallogarage.com` porta all'indirizzo senza www.
+- `https://davidegallogarage.it` mostra il sito; `https://www.davidegallogarage.it` porta all'indirizzo senza www.
 - Una richiesta dal sito arriva in «Richieste dal sito» e per email («Email inviata»).
 - `docker compose logs worker --tail=50` senza errori.
 - Il giorno dopo: un backup in `deploy/docker/backups/`.

@@ -97,7 +97,7 @@ php artisan platform:create-superadmin ops@esempio.it --generate               #
 | `QUEUE_WORK_VIA_SCHEDULER` | `false` | `true` solo su hosting senza worker: lo scheduler svuota la coda ogni minuto |
 | `CHANNEL_SIMULATOR` | `false` | portale simulato, solo in locale e nei test; in produzione non esiste |
 
-Messa online: `docs/PUBBLICAZIONE_VPS.md` (server con Docker, scelta per davidegallogarage.com) oppure `docs/MESSA_ONLINE.md` (server tradizionale, cartella `deploy/`). Guida per superadmin, amministratori e operatori: `docs/GUIDA_UTENTE.md`.
+Messa online: `docs/PUBBLICAZIONE_VPS.md` (server con Docker, scelta per davidegallogarage.it) oppure `docs/MESSA_ONLINE.md` (server tradizionale, cartella `deploy/`). Guida per superadmin, amministratori e operatori: `docs/GUIDA_UTENTE.md`.
 
 `SESSION_DOMAIN` deve restare vuoto (cookie legati al singolo host).
 
