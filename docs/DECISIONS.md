@@ -112,5 +112,14 @@ Ciò che si legge dal documento è una proposta etichettata «dal documento». U
 ## D-035 — Parser generico dichiarato
 Fino all'arrivo del campione reale (F7.4) è attivo solo un riconoscimento generico di identificativi standard, dichiarato come tale nell'interfaccia. Le fixture di test sono documenti sintetici senza dati personali.
 
+## D-036 — Pubblicazione: prezzi, approvazione, data
+Il prezzo di un canale eredita il prezzo base (letto al momento) finché non se ne imposta uno specifico, che nessun cambio del prezzo base sovrascrive. Pubblicare è un'azione esplicita di chi ha `publications.manage` e vale come approvazione (utente e ora registrati). La data di prima pubblicazione non cambia con aggiornamenti, cambi di prezzo o ritiro e ripubblicazione dello stesso ingresso.
+
+## D-037 — Sincronizzazione tramite outbox, con protezioni
+Tutti i passaggi verso i canali partono da eventi outbox nella stessa transazione della modifica. Il gestore invia solo l'ultima versione e rilegge lo stato reale prima di pubblicare: un evento vecchio non rimette mai online un veicolo venduto, non pronto o di un rivenditore sospeso. Un errore resta visibile sulla pubblicazione con la diagnostica dei tentativi.
+
+## D-038 — Portali esterni non simulati
+Subito, AutoScout24 Italia e Automobile.it sono predisposti come canali «non configurati»: la pubblicazione è rifiutata con la spiegazione, nessun file o esito fittizio. Il simulatore esiste solo in sviluppo e test, mai in produzione, ed è etichettato come tale.
+
 ## D-032 — Visibilità dei prezzi di vendita
 Chi gestisce le pratiche (anche gli operatori) vede il prezzo definitivo perché lo inserisce. Il riepilogo con acquisto, costi e differenza gestionale lorda resta riservato a `economics.view`.

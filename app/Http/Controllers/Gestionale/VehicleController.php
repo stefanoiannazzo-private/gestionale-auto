@@ -19,12 +19,14 @@ use App\Models\StockPhoto;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Costs\CostService;
+use App\Services\Publishing\ChannelRegistry;
 use App\Services\Vehicles\MakeCatalog;
 use App\Services\Vehicles\Publishability;
 use App\Services\Vehicles\VehicleException;
 use App\Services\Vehicles\VehicleService;
 use App\Support\Money;
 use App\Support\Presenters\CostPresenter;
+use App\Support\Presenters\PublicationPresenter;
 use App\Support\Presenters\SalePresenter;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -186,6 +188,8 @@ class VehicleController extends Controller
                 ? $e->sales()->with('documents')->get()->map(fn (Sale $s) => SalePresenter::history($s, true, true))->values()
                 : [],
             'canSales' => $user->hasPermission(Permission::SalesManage),
+            'channels' => PublicationPresenter::channelsFor($e, app(ChannelRegistry::class)),
+            'canPublish' => $user->hasPermission(Permission::PublicationsManage),
             'canNewCycle' => ! $v->stockEntries->contains(fn (StockEntry $c) => $c->isOpen()),
             'limits' => $this->limits(),
             'commercialOptions' => array_values(array_filter(CommercialStatus::options(), fn ($o) => $o['value'] !== 'sold')),

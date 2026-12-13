@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { ChannelCard, type ChannelRow } from '../../../Components/channels';
 import { SaleHistory, type SaleHistoryRow } from '../../../Components/sales';
 import { CostCell, ReleaseDate, WorkLink, WorkStatus, type CostAmounts, type WorkRow } from '../../../Components/costs';
 import { Button, Card, EmptyState, Field, StatusBadge, cx, formatDate, formatDateTime, formatNumber } from '../../../Components/ui';
@@ -74,6 +75,8 @@ type Props = {
     canCosts: boolean;
     canSales: boolean;
     sales: SaleHistoryRow[];
+    channels: ChannelRow[];
+    canPublish: boolean;
     works: WorkRow[];
     costs: CostRow[];
     summary: Summary | null;
@@ -130,7 +133,7 @@ export default function Show(props: Props) {
         { id: 'documenti', label: 'Documenti', hidden: !canEconomics, count: documents?.length },
         { id: 'costi', label: 'Costi e lavori', count: props.works.length + props.costs.filter((c) => !c.work_order_id).length },
         { id: 'vendita', label: 'Vendita e pratiche', count: props.sales.length },
-        { id: 'canali', label: 'Canali', phase: 8 },
+        { id: 'canali', label: 'Canali', count: props.channels.filter((c) => c.publication?.wants_published).length },
     ];
 
     function select(t: Tab) {
@@ -268,10 +271,14 @@ export default function Show(props: Props) {
                 )}
                 {tab === 'canali' && (
                     <Card title="Canali di pubblicazione">
-                        <NotYet phase={8}>
-                            Qui si sceglieranno i canali (sito, e in seguito i portali) e i prezzi per canale. Oggi nessun veicolo viene pubblicato: «pronta» indica solo che la scheda ha i dati
-                            obbligatori.
-                        </NotYet>
+                        <p className="mb-4 text-sm text-neutral-600">
+                            Si pubblica una scheda «pronta». Il prezzo eredita il prezzo base finché non ne imposti uno specifico per il canale. Alla vendita il veicolo viene ritirato da tutti i canali.
+                        </p>
+                        <div className="space-y-3">
+                            {props.channels.map((c) => (
+                                <ChannelCard key={c.key} c={c} base={base} basePrice={v.base_price} canPublish={props.canPublish} isOpen={v.is_open} ready={v.editorial_status === 'ready'} />
+                            ))}
+                        </div>
                     </Card>
                 )}
             </div>
@@ -399,7 +406,7 @@ function Summary({ vehicle: v, missing, photos, commercialOptions, onTab, post, 
                             </Button>
                         )}
                     </div>
-                    <p className="mt-3 text-xs text-neutral-500">«Pronta» non pubblica nulla: i canali arrivano con la Fase 8.</p>
+                    <p className="mt-3 text-xs text-neutral-500">«Pronta» non pubblica nulla da sola: scegli i canali nella sezione Canali.</p>
                 </Card>
             </div>
         </div>

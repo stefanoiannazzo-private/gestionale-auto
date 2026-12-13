@@ -9,6 +9,7 @@ use App\Models\StockEntry;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\Audit\AuditLogger;
+use App\Services\Publishing\PublicationService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,6 +31,7 @@ class VehicleService
         private readonly MakeCatalog $catalog,
         private readonly Publishability $publishability,
         private readonly AuditLogger $audit,
+        private readonly PublicationService $publications,
     ) {}
 
     /**
@@ -81,6 +83,11 @@ class VehicleService
                 'fields' => array_values(array_diff([...$vehicleChanges, ...$entryChanges], ['plate_normalized', 'vin_normalized', 'updated_at', 'created_at', 'created_by', 'vehicle_id'])),
                 'back_to_draft' => $demoted ?: null,
             ]));
+
+            // Pubblicazioni attive: aggiornate, o ritirate se la scheda non è più pronta.
+            if (! $isNew) {
+                $this->publications->entryChanged($entry);
+            }
 
             return ['entry' => $entry, 'demoted' => $demoted];
         });
@@ -138,6 +145,7 @@ class VehicleService
         $entry->commercial_status = $status;
         $entry->save();
         $this->audit->log('vehicle.status_changed', $entry, ['from' => $from->value, 'to' => $status->value]);
+        $this->publications->entryChanged($entry);
     }
 
     public function markReady(StockEntry $entry): void
@@ -194,5 +202,6 @@ class VehicleService
         $entry->editorial_status = $status;
         $entry->save();
         $this->audit->log($action, $entry);
+        $this->publications->entryChanged($entry);
     }
 }

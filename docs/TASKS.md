@@ -83,13 +83,13 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato |
 |---|---|---|---|
-| F8.1 | Modello pubblicazione/canale, prezzo base/override, stati, versioni | F4, F6 | todo |
-| F8.2 | Servizi publish/update/unpublish, outbox, job idempotenti, retry, diagnostica | F8.1 | todo |
-| F8.3 | Canale sito: approvazione, prima data di pubblicazione, ritiro, invalidazione cache | F8.2 | todo |
-| F8.4 | Eventi di vendita e protezione da job obsoleti | F8.2, F6.3 | todo |
-| F8.5 | Adattatori esterni «non configurati» + simulatore solo dev/test | F8.2 | todo |
+| F8.1 | Modello pubblicazione/canale, prezzo base/override, stati, versioni | F4, F6 | done |
+| F8.2 | Servizi publish/update/unpublish, outbox, job idempotenti, retry, diagnostica | F8.1 | done |
+| F8.3 | Canale sito: approvazione, prima data di pubblicazione, ritiro, invalidazione cache | F8.2 | done |
+| F8.4 | Eventi di vendita e protezione da job obsoleti | F8.2, F6.3 | done |
+| F8.5 | Adattatori esterni «non configurati» + simulatore solo dev/test | F8.2 | done |
 
-Decisione aperta prima di F8: politica annunci esterni per tenant sospeso (D-010).
+Decisione D-010 sugli annunci esterni dei tenant sospesi: chiesta al committente; la sincronizzazione già non pubblica nulla per un tenant sospeso.
 
 ## Fase 9 — Sito pubblico
 

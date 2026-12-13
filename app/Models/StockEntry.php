@@ -73,6 +73,11 @@ class StockEntry extends Model
         return $this->hasMany(CostEntry::class)->orderBy('incurred_on')->orderBy('id');
     }
 
+    public function publications(): HasMany
+    {
+        return $this->hasMany(Publication::class);
+    }
+
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class)->orderByDesc('id');

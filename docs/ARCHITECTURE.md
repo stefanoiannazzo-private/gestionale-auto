@@ -157,6 +157,13 @@ Implementazione (F6):
 - Conferma esplicita (`confirm`): nuovo veicolo (bloccata se il telaio esiste; targa uguale richiede conferma «veicolo diverso»), nuovo ingresso di un veicolo venduto, oppure aggiornamento dell'ingresso aperto **solo nei campi spuntati**. La scheda resta in bozza; il file viene copiato tra i documenti d'acquisto. Prezzo e data d'acquisto solo con `economics.view`.
 - Scarto: file e testo eliminati.
 
+## 9c. Pubblicazioni e canali [F8 ✓]
+
+- `publications` (tenant): una riga per ciclo di stock e canale (`UNIQUE(tenant, stock_entry_id, channel)`), stato desiderato (`published`/`unpublished`) separato dallo stato osservato (`pending_publish`, `published`, `pending_removal`, `removed`, `error`), `version`/`synced_version`, `price_override_cents` (null = eredita il prezzo base, calcolato al momento), `first_published_at` mai riscritta, approvazione (`approved_by/at`), errori consecutivi. `publication_attempts`: diagnostica di ogni tentativo.
+- Canali da `ChannelRegistry`: `site` (interno: lo stato è la pubblicazione; a ogni cambio aggiorna la chiave `site.catalog.version` in `TenantCache` per invalidare la cache del sito), `simulator` (solo `APP_ENV` local/testing con `CHANNEL_SIMULATOR=true`, esiti etichettati «[Simulato]»), portali `subito`, `autoscout24_it`, `automobile_it` come `PortalChannel` «non configurato»: la pubblicazione viene rifiutata e nessun invio è simulato.
+- `PublicationService`: `publish` (scheda pronta e non venduta, requisiti del canale), `changePrice`, `unpublish`, `retry`, `entryChanged` (chiamato da `VehicleService` e `PhotoService`: aggiorna i canali o ritira se la scheda non è più pronta, archiviata o venduta; una scheda pronta rimasta senza foto torna in bozza), `withdrawSold` (dall'evento `sale.confirmed`).
+- Ogni cambio incrementa `version` e scrive l'evento outbox `publication.sync`. `PublicationSyncHandler`: versione superata → nessun invio («skipped»); prima di pubblicare rilegge la scheda e il tenant, e se il veicolo è venduto, non pronto o il tenant sospeso ritira invece di pubblicare; errore → stato `error` e nuovo evento rimandato (1, 5, 15, 60, 180 minuti), poi si ferma chiedendo un intervento.
+
 ## 10. Sicurezza trasversale
 
 Noindex su gestionale e superadmin (header e meta). DevTools di Inertia disattivati (registrerebbero le props su disco). Nessun file privato sotto `public/`. Audit senza password/token. CSRF di Laravel attivo sulle rotte web.

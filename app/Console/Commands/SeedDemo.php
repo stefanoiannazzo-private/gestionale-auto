@@ -12,7 +12,10 @@ use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Costs\CostService;
+use App\Services\Outbox\OutboxDispatcher;
 use App\Services\Platform\TenantProvisioner;
+use App\Services\Publishing\ChannelRegistry;
+use App\Services\Publishing\PublicationService;
 use App\Services\Sales\SaleService;
 use App\Services\Vehicles\DocumentService;
 use App\Services\Vehicles\PhotoService;
@@ -93,6 +96,8 @@ class SeedDemo extends Command
                 $this->seedVehicles($admin);
             });
 
+            // Consegna subito gli eventi (pubblicazioni, vendite) senza attendere worker o scheduler.
+            app(OutboxDispatcher::class)->dispatch();
             $this->info("Creato {$t['name']} su http://{$t['sub']}.{$base}");
         }
 
@@ -162,6 +167,12 @@ class SeedDemo extends Command
             }
             if ($data['ready'] ?? false) {
                 $service->markReady($entry->refresh());
+                // Pubblicata sul sito; sul simulatore (solo sviluppo) con un prezzo specifico.
+                $publications = app(PublicationService::class);
+                $publications->publish($entry, 'site', null, $admin);
+                if (app(ChannelRegistry::class)->simulatorEnabled()) {
+                    $publications->publish($entry, 'simulator', 869000, $admin);
+                }
             }
             $entries[] = $entry;
         }

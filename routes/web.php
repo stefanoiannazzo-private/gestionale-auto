@@ -168,6 +168,16 @@ Route::middleware(['tenant.host', 'noindex'])
                 });
             });
 
+            Route::middleware('can:publications.manage')->group(function () {
+                Route::get('pubblicazioni', [Gestionale\PublicationController::class, 'index'])->name('publications.index');
+                Route::prefix('veicoli/{stockEntry}/canali')->name('vehicles.publications.')->whereNumber(['stockEntry', 'publication'])->scopeBindings()->group(function () {
+                    Route::post('/', [Gestionale\PublicationController::class, 'store'])->name('store');
+                    Route::put('{publication}', [Gestionale\PublicationController::class, 'update'])->name('update');
+                    Route::post('{publication}/ritira', [Gestionale\PublicationController::class, 'withdraw'])->name('withdraw');
+                    Route::post('{publication}/riprova', [Gestionale\PublicationController::class, 'retry'])->name('retry');
+                });
+            });
+
             Route::middleware('can:imports.manage')->prefix('importazioni')->name('imports.')->group(function () {
                 Route::get('/', [Gestionale\DocumentImportController::class, 'index'])->name('index');
                 Route::post('/', [Gestionale\DocumentImportController::class, 'store'])->name('store');

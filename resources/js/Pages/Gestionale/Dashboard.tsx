@@ -12,8 +12,8 @@ export default function Dashboard({ modules }: Props) {
             <Head title="Bacheca" />
             <Card title={`Benvenuto, ${auth?.name}`}>
                 <p className="text-sm text-neutral-700">
-                    Sono attivi accesso, gestione utenti e permessi, registro attività e impostazioni del rivenditore.
-                    I moduli operativi (veicoli, clienti, vendite…) non sono ancora disponibili e verranno attivati fase per fase.
+                    Sono attivi veicoli, clienti e fornitori, lavorazioni e costi, pratiche di vendita, importazione dei documenti di acquisto e pubblicazioni. Usa il menu per
+                    iniziare; i moduli seguenti arriveranno nelle prossime fasi.
                 </p>
             </Card>
             <Card title="Moduli in sviluppo">

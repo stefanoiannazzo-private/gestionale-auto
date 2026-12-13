@@ -129,6 +129,11 @@ const statusStyles: Record<string, string> = {
     needs_review: 'bg-amber-100 text-amber-800',
     failed: 'bg-red-100 text-red-800',
     discarded: 'bg-neutral-200 text-neutral-500',
+    pub_pending_publish: 'bg-sky-100 text-sky-800',
+    pub_published: 'bg-green-100 text-green-800',
+    pub_pending_removal: 'bg-amber-100 text-amber-800',
+    pub_removed: 'bg-neutral-100 text-neutral-700',
+    pub_error: 'bg-red-100 text-red-800',
     actual: 'bg-neutral-100 text-neutral-700',
 };
 

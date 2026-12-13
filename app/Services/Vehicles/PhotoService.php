@@ -2,10 +2,12 @@
 
 namespace App\Services\Vehicles;
 
+use App\Enums\EditorialStatus;
 use App\Models\StockEntry;
 use App\Models\StockPhoto;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Publishing\PublicationService;
 use App\Support\Tenancy\TenantStorage;
 use GdImage;
 use Illuminate\Http\UploadedFile;
@@ -22,7 +24,21 @@ class PhotoService
     public function __construct(
         private readonly TenantStorage $storage,
         private readonly AuditLogger $audit,
+        private readonly Publishability $publishability,
+        private readonly PublicationService $publications,
     ) {}
+
+    /** Dopo un cambio di foto: una scheda pronta rimasta senza foto torna in bozza; i canali si aggiornano o ritirano. */
+    private function photosChanged(StockEntry $entry): void
+    {
+        $entry->refresh();
+        if ($entry->editorial_status === EditorialStatus::Ready && ! $this->publishability->isPublishable($entry)) {
+            $entry->editorial_status = EditorialStatus::Draft;
+            $entry->save();
+            $this->audit->log('vehicle.marked_draft', $entry, ['reason' => 'foto mancanti']);
+        }
+        $this->publications->entryChanged($entry);
+    }
 
     public function upload(StockEntry $entry, UploadedFile $file, User $by): StockPhoto
     {
@@ -95,6 +111,7 @@ class PhotoService
                 $photo->save();
 
                 $this->audit->log('photo.uploaded', $entry, ['photo_id' => $photo->id]);
+                $this->publications->entryChanged($entry);
 
                 return $photo;
             });
@@ -113,6 +130,7 @@ class PhotoService
             $photo->save();
         });
         $this->audit->log('photo.cover_set', $entry, ['photo_id' => $photo->id]);
+        $this->photosChanged($entry);
     }
 
     /** @param  list<int>  $ids  tutti gli id delle foto del ciclo, nel nuovo ordine */
@@ -130,6 +148,7 @@ class PhotoService
             }
         });
         $this->audit->log('photos.reordered', $entry);
+        $this->photosChanged($entry);
     }
 
     public function delete(StockEntry $entry, StockPhoto $photo): void
@@ -151,6 +170,7 @@ class PhotoService
             $this->storage->disk()->deleteDirectory($directory);
         }
         $this->audit->log('photo.deleted', $entry, ['photo_id' => $photo->id]);
+        $this->photosChanged($entry);
     }
 
     /** Percorso del file di una variante, verificato come appartenente al tenant corrente. */

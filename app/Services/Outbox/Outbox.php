@@ -14,7 +14,7 @@ class Outbox
     public function __construct(private readonly TenantContext $context) {}
 
     /** @param  array<string, mixed>  $payload */
-    public function record(string $type, Model $aggregate, array $payload = []): OutboxEvent
+    public function record(string $type, Model $aggregate, array $payload = [], ?\DateTimeInterface $availableAt = null): OutboxEvent
     {
         $event = OutboxEvent::query()->create([
             'tenant_id' => $this->context->idOrFail(),
@@ -22,11 +22,14 @@ class Outbox
             'aggregate_type' => class_basename($aggregate),
             'aggregate_id' => $aggregate->getKey(),
             'payload' => $payload,
-            'available_at' => now(),
+            'available_at' => $availableAt ?? now(),
         ]);
 
         // Consegna rapida dopo il commit; se il job non parte, lo scheduler (outbox:dispatch) recupera l'evento.
-        DB::afterCommit(fn () => ProcessOutbox::dispatch());
+        // Un evento rimandato (nuovo tentativo) lo consegna lo scheduler quando arriva la sua ora.
+        if ($availableAt === null) {
+            DB::afterCommit(fn () => ProcessOutbox::dispatch());
+        }
 
         return $event;
     }

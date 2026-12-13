@@ -79,7 +79,8 @@ php artisan platform:create-superadmin ops@esempio.it --generate               #
 5. Entra come operatore: il menu non mostra Utenti/Impostazioni e gli indirizzi diretti rispondono 403.
 6. Pratiche di vendita: apri la bozza sulla Golf, aggiungi la data e conferma; il veicolo diventa «venduta» e la pratica compare nella scheda del cliente e in quella del veicolo. Come operatore la rettifica non è disponibile.
 7. Importa documento: carica un PDF con testo; dopo la lettura (`php artisan queue:work` in locale) controlla i dati proposti, scegli se creare o aggiornare la scheda e conferma.
-8. Sospendi il tenant dal superadmin: la sessione aperta viene chiusa e il sito risponde «temporaneamente non disponibile».
+8. Pubblicazioni: nella scheda della Panda › Canali cambia il prezzo del sito o del simulatore (con `CHANNEL_SIMULATOR=true`), poi confermane la vendita: viene ritirata da tutti i canali.
+9. Sospendi il tenant dal superadmin: la sessione aperta viene chiusa e il sito risponde «temporaneamente non disponibile».
 
 ## Variabili d'ambiente della piattaforma
 
