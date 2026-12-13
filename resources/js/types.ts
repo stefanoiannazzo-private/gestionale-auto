@@ -1,0 +1,26 @@
+export type AuthUser = {
+    name: string;
+    email: string;
+    kind: 'platform' | 'tenant';
+    role?: string;
+    role_label?: string;
+};
+
+export type SharedProps = {
+    area: 'central' | 'tenant' | null;
+    appName: string;
+    tenant: { name: string } | null;
+    gestionalePath: string;
+    auth: AuthUser | null;
+    flash: { status?: string | null; error?: string | null; invitation_url?: string | null };
+    errors: Record<string, string>;
+};
+
+export type Paginated<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    total: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+};

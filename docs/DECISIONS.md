@@ -1,0 +1,53 @@
+# Decisioni e assunzioni
+
+Ogni voce: contesto, decisione, conseguenze. Le decisioni reversibili sono marcate come tali.
+
+## D-001 — Laravel + MySQL + React/Inertia/TypeScript (13/12/2026)
+**Contesto.** Repository `gestionale-auto` vuoto; la specifica suggerisce Laravel, MySQL, TypeScript, React con Inertia. A differenza del progetto RicettaQuadra (che era passato a TypeScript/PostgreSQL perché Packagist non era raggiungibile), in questo ambiente Packagist, npm e MySQL 8 sono disponibili.
+**Decisione.** Stack della specifica: Laravel 13.46 (PHP 8.3), MySQL 8.0, React 19 + Inertia 3 + TypeScript per gestionale e superadmin, Tailwind 4, Vite 8. Sito pubblico in Blade (Fase 9).
+**Conseguenze.** I test girano su MySQL reale (`gestionale_auto_test`), non su SQLite, per verificare vincoli e lock reali.
+
+## D-002 — Nessun Redis obbligatorio
+Code, cache e sessioni con driver `database`. Redis resta un'opzione di produzione documentabile, non un prerequisito. Reversibile.
+
+## D-003 — Tenancy a database condiviso con `tenant_id`
+**Contesto.** RicettaQuadra usa database condiviso con `company_id`, scope dalla sessione e 404 su ID estranei. Qui il volume previsto è basso (pochi rivenditori), le migrazioni devono restare semplici e le code uniche.
+**Decisione.** Database condiviso, `tenant_id` su ogni tabella di tenant, scope globale *fail-closed*, chiavi esterne composite `(tenant_id, id)` dalle entità della Fase 3. Differenza da RicettaQuadra: il tenant deriva dall'**host**, non da una scelta in sessione; un utente appartiene a un solo tenant.
+**Conseguenze.** Un solo schema e una sola coda; l'isolamento dipende da scope + vincoli + test, tutti già presenti.
+
+## D-004 — Superadmin in tabella e guard separati
+`platform_admins` + guard `platform`, raggiungibile solo dagli host centrali. Evita escalation tramite un campo `is_superadmin` sugli utenti dei tenant.
+
+## D-005 — Verifica manuale dei domini personalizzati
+I sottodomini della piattaforma sono verificati alla creazione. I domini personalizzati restano non risolti finché il superadmin non li segna come verificati dopo aver controllato DNS e HTTPS. Nessuna verifica DNS automatica (fuori perimetro). Reversibile: si può aggiungere una verifica TXT.
+
+## D-006 — Primo admin tramite link di attivazione monouso
+Nessuna password generata o comunicata dal superadmin. Il link (token SHA-256, 72 h di default) viene mostrato una sola volta; senza SMTP va consegnato a mano (come in RicettaQuadra). Dalla Fase 2 l'invio sarà via email.
+
+## D-007 — Denaro in centesimi interi, arrotondamento per voce
+Importi in centesimi (`BIGINT`), IVA calcolata e arrotondata *half-up* per singola voce, totali come somma delle voci. Esempio di riferimento: 500,00 € + IVA 22% = 110,00 € di IVA, 610,00 € totali. (Da implementare in Fase 5.)
+
+## D-008 — Ciclo di stock come entità distinta dal veicolo
+Veicolo fisico (`vehicles`) ≠ ciclo di stock (`stock_entries`, acquisto/costi/pubblicazione/stato commerciale) ≠ pratica (`sales`). Un riacquisto crea un nuovo ciclo senza toccare lo storico.
+
+## D-009 — Documenti con un solo proprietario esplicito
+`documents` appartiene a un ciclo di stock (acquisto) oppure a una pratica, mai a un cliente direttamente. Le schede cliente e veicolo mostrano i documenti passando dalla pratica: nessuna copia.
+
+## D-010 — Politica per i tenant sospesi
+- Gestionale: sessioni database degli utenti eliminate alla sospensione; ogni richiesta successiva (anche con sessione ancora valida) riceve 503 e logout; nuovi accessi rifiutati.
+- Sito pubblico: 503 «temporaneamente non disponibile», `noindex`, `Retry-After`, nessun dato del rivenditore o dei veicoli, anche su URL diretti.
+- Job: rimandati di un'ora finché il tenant resta sospeso (non persi); i job marcati `runWhenTenantSuspended` (es. ritiro annunci, Fase 8) vengono eseguiti.
+- Annunci esterni: **da decidere con COMETOWEB prima della Fase 8**: proposta di default = ritiro degli annunci dai portali alla sospensione, per non lasciare online mezzi non più gestiti. Fino ad allora nessun annuncio esterno esiste.
+- Riattivazione: il sito torna visibile; gli utenti rientrano con le proprie credenziali.
+
+## D-011 — Tenant «pending» invisibile
+Un tenant creato ma non attivato non risolve nessun host (404), così si possono preparare domini e admin prima del go-live.
+
+## D-012 — RicettaQuadra = repository `PROGETTO_FOOD_COST` (assunzione)
+Il repository analizzato in sola lettura è `stefanoiannazzo-private/PROGETTO_FOOD_COST` (README «Food Cost», COMETOWEB). Si assume che sia RicettaQuadra; nessun file, dato o credenziale è stato copiato. Principi ripresi: database condiviso con ID azienda, 404 su ID di altre aziende, nessuna registrazione pubblica, amministratore di piattaforma che crea le aziende, link d'invito consegnabile a mano senza SMTP, seed demo che rifiuta la produzione, coda su database, documento di verifiche con esiti reali. Differenze: tenant da host (non da sessione), superadmin in tabella separata, Laravel/MySQL invece di Fastify/PostgreSQL.
+
+## D-013 — Gestionale e superadmin non indicizzabili
+Header `X-Robots-Tag: noindex, nofollow` e meta robots. Il sito pubblico avrà SEO propria in Fase 9; fino ad allora anche il segnaposto è `noindex`.
+
+## D-014 — Laravel Boost non installato
+Lo scheletro Laravel 13 propone in `AGENTS.md` l'installazione di Laravel Boost. Non è necessario al progetto e non è stato installato; `AGENTS.md` è stato sostituito con le istruzioni del progetto. Reversibile.

@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Support\Tenancy\TenantContext;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'app';
+
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * Dati condivisi minimi e espliciti per area. Mai modelli interi.
+     *
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        $area = $request->attributes->get(ResolveTenantFromHost::AREA);
+        $tenant = app(TenantContext::class)->get();
+
+        $auth = null;
+        if ($area === 'central' && ($admin = $request->user('platform'))) {
+            $auth = ['name' => $admin->name, 'email' => $admin->email, 'kind' => 'platform'];
+        } elseif ($area === 'tenant' && ($user = $request->user('web'))) {
+            $auth = [
+                'name' => $user->name,
+                'email' => $user->email,
+                'kind' => 'tenant',
+                'role' => $user->role->value,
+                'role_label' => $user->role->label(),
+            ];
+        }
+
+        return [
+            ...parent::share($request),
+            'area' => $area,
+            'appName' => config('app.name'),
+            'tenant' => $area === 'tenant' && $tenant ? ['name' => $tenant->name] : null,
+            'gestionalePath' => '/'.config('platform.gestionale_path'),
+            'auth' => $auth,
+            'flash' => [
+                'status' => fn () => $request->session()->get('status'),
+                'error' => fn () => $request->session()->get('error'),
+                'invitation_url' => fn () => $request->session()->get('invitation_url'),
+            ],
+        ];
+    }
+}

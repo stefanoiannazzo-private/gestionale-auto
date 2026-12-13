@@ -1,0 +1,97 @@
+# Gestionale Auto — SaaS per rivenditori di veicoli usati
+
+Gestionale multi-tenant con sito pubblico per rivenditori italiani di auto e moto. Sviluppo COMETOWEB; primo tenant Davide Gallo Garage / CarSolution.
+
+**Stato:** Fasi 0 e 1 completate (fondazioni SaaS: tenant, domini, superadmin, isolamento). I moduli operativi arrivano nelle fasi successive: vedi [`docs/TASKS.md`](docs/TASKS.md).
+
+| Documento | Contenuto |
+|---|---|
+| [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md) | obiettivi, requisiti → task → verifiche, materiali mancanti |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | stack, tenancy, domini, auth, modello dati, stati, flusso vendita |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | decisioni e assunzioni |
+| [`docs/TASKS.md`](docs/TASKS.md) | backlog con stati e blocchi |
+| [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) | schede di verifica Subito, AutoScout24 Italia, Automobile.it |
+| [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md) | come riprendere il lavoro |
+
+## Requisiti
+
+- PHP 8.3+ con estensioni `pdo_mysql`, `mbstring`, `intl`, `fileinfo`
+- Composer 2, Node.js 22+ con npm
+- MySQL 8.0 (o compatibile)
+
+## Avvio in locale
+
+```bash
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+```
+
+Crea database e utente MySQL (esempio):
+
+```sql
+CREATE DATABASE gestionale_auto CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE gestionale_auto_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'gestionale'@'localhost' IDENTIFIED BY 'scegli-una-password';
+GRANT ALL ON gestionale_auto.* TO 'gestionale'@'localhost';
+GRANT ALL ON gestionale_auto_test.* TO 'gestionale'@'localhost';
+```
+
+Imposta `DB_PASSWORD` in `.env`, poi:
+
+```bash
+php artisan migrate
+# dati FITTIZI solo locali: superadmin e due tenant demo, password scelta da te
+php artisan demo:seed --password="scegli-una-password-locale"
+npm run build            # oppure: npm run dev
+php artisan serve --port=8000
+php artisan queue:work   # in un altro terminale, quando serviranno job
+```
+
+Gli host `*.localhost` puntano a 127.0.0.1 nei browser moderni, quindi non serve modificare il file hosts:
+
+| Indirizzo | Cosa c'è | Accesso demo |
+|---|---|---|
+| http://admin.localhost:8000/admin | area superadmin | `superadmin@demo.invalid` |
+| http://alfa.localhost:8000/ | sito (segnaposto) del tenant DEMO Alfa | — |
+| http://alfa.localhost:8000/gestionale | gestionale DEMO Alfa | `admin@alfa.demo.invalid`, `operatore@alfa.demo.invalid` |
+| http://beta.localhost:8000/gestionale | gestionale DEMO Beta | `admin@beta.demo.invalid`, `operatore@beta.demo.invalid` |
+| qualsiasi altro host | 404 | — |
+
+Tutte le password demo sono quella passata a `demo:seed`. Il comando rifiuta `APP_ENV` diverso da `local`/`testing`.
+
+### Primo superadmin (ambienti reali)
+
+```bash
+php artisan platform:create-superadmin ops@esempio.it --name="Nome"            # chiede la password
+php artisan platform:create-superadmin ops@esempio.it --generate               # genera e mostra una volta
+```
+
+### Cosa provare
+
+1. Entra come superadmin, crea un tenant con sottodominio `prova.localhost`: viene mostrato una sola volta il link di attivazione del primo admin.
+2. Attiva il tenant, apri il link, scegli la password: entri nel gestionale di `prova.localhost`.
+3. Prova le stesse credenziali su `alfa.localhost/gestionale`: vengono rifiutate.
+4. Sospendi il tenant dal superadmin: la sessione aperta viene chiusa e il sito risponde «temporaneamente non disponibile».
+
+## Variabili d'ambiente della piattaforma
+
+| Variabile | Default | Significato |
+|---|---|---|
+| `PLATFORM_CENTRAL_HOSTS` | `admin.localhost` | host (separati da virgola) dell'area superadmin |
+| `PLATFORM_BASE_DOMAIN` | `localhost` | dominio base dei sottodomini tenant |
+| `PLATFORM_GESTIONALE_PATH` | `gestionale` | percorso dell'area riservata sui domini tenant |
+| `PLATFORM_INVITATION_TTL_HOURS` | `72` | validità dei link di attivazione |
+| `INERTIA_DEVTOOLS_ENABLED` | `false` | lasciare spento: registrerebbe dati di tenant su disco |
+
+`SESSION_DOMAIN` deve restare vuoto (cookie legati al singolo host).
+
+## Verifiche
+
+```bash
+php artisan test        # PHPUnit su MySQL (database gestionale_auto_test)
+npm run typecheck       # TypeScript
+npm run build           # bundle Vite
+./vendor/bin/pint --test
+```

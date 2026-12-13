@@ -1,0 +1,132 @@
+# Backlog
+
+Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non verificata sul canale reale non può essere `done`.
+
+## Fase 0 — Analisi e progetto tecnico
+
+| ID | Task | Dip. | Stato | Note |
+|---|---|---|---|---|
+| F0.1 | Analisi repository, ambiente, RicettaQuadra | — | done | repo vuoto; RicettaQuadra letto in sola lettura (D-012) |
+| F0.2 | Brief e matrice requisiti → task → verifica | F0.1 | done | `PROJECT_BRIEF.md` |
+| F0.3 | Stack, moduli, tenancy, auth, domini, storage, code | F0.1 | done | `ARCHITECTURE.md` §1–6 |
+| F0.4 | Modello dati, stati, flusso vendita, decisioni | F0.3 | done | `ARCHITECTURE.md` §7–9, `DECISIONS.md` |
+| F0.5 | Schede verifica Subito / AutoScout24 IT / Automobile.it | — | done | `INTEGRATIONS.md` (le integrazioni restano `blocked`) |
+
+## Fase 1 — Fondazioni SaaS e superadmin
+
+| ID | Task | Dip. | Stato | Note |
+|---|---|---|---|---|
+| F1.1 | App, DB, config locale, qualità codice, autenticazione | F0 | done | Laravel 13, MySQL 8, Pint, `tsc`, build Vite, guard `web`/`platform` |
+| F1.2 | Tenant e domini, risoluzione host, provisioning, attivo/sospeso | F1.1 | done | `ResolveTenantFromHost`, `TenantProvisioner` |
+| F1.3 | Area superadmin: elenco, creazione, attivazione/sospensione, primo admin | F1.2 | done | pagine `Admin/*`, link attivazione monouso |
+| F1.4 | Isolamento query/policy/storage/cache/job; regole pubbliche tenant sospesi | F1.2 | done | `Support/Tenancy/*`, D-010 |
+| F1.5 | Seed due tenant fittizi solo locale; creazione sicura superadmin | F1.2 | done | `demo:seed`, `platform:create-superadmin` |
+
+## Fase 2 — Utenti, permessi e struttura del gestionale
+
+| ID | Task | Dip. | Stato | Note |
+|---|---|---|---|---|
+| F2.1 | Layout responsive, navigazione, liste/dettagli, componenti form | F1 | todo | base in `resources/js/Components/ui.tsx` |
+| F2.2 | Invito, modifica, disattivazione, recupero accesso utenti; email configurabile | F1 | todo | riusare `InvitationService`; SMTP da scegliere |
+| F2.3 | Permessi backend (incl. dati economici), anti-escalation, ultimo admin attivo | F2.2 | todo | |
+| F2.4 | Audit azioni sensibili del tenant; impostazioni base tenant | F2.3 | todo | `AuditLogger` esistente |
+
+## Fase 3 — Clienti e fornitori
+
+| ID | Task | Dip. | Stato |
+|---|---|---|---|
+| F3.1 | Clienti privati/aziende, indirizzi, domicilio coincidente, note, ricerca | F2 | todo |
+| F3.2 | Fornitori: dati base, ricerca, paginazione | F2 | todo |
+| F3.3 | Viste storico vendite/lavorazioni (vuote finché F5/F6); niente upload sul cliente | F3.1, F3.2 | todo |
+| F3.4 | Archiviazione anagrafiche usate, segnalazione duplicati senza fusioni automatiche | F3.1 | todo |
+
+## Fase 4 — Veicoli, acquisti e galleria
+
+| ID | Task | Dip. | Stato |
+|---|---|---|---|
+| F4.1 | Veicoli auto/moto + cicli di stock, prezzo acquisto senza IVA aggiunta | F3 | todo |
+| F4.2 | Elenco con ricerca titolo/targa/VIN/marca-modello e filtri | F4.1 | todo |
+| F4.3 | Scheda a sezioni (le non sviluppate dichiarate) | F4.1 | todo |
+| F4.4 | Galleria, copertina, riordino, varianti, documento privato d'acquisto | F4.1 | todo |
+| F4.5 | Duplicati, campi mancanti, requisiti di pubblicabilità separati dal salvataggio | F4.1 | todo |
+
+## Fase 5 — Lavorazioni e costi
+
+| ID | Task | Dip. | Stato |
+|---|---|---|---|
+| F5.1 | Lavorazioni con fornitore, ciclo stock, stati e date | F4 | todo |
+| F5.2 | Costi lavorazione/voltura/trasporto con/senza IVA (+ «Altro» come estensione) | F5.1 | todo |
+| F5.3 | Storico nel fornitore e nel veicolo, indicatori di ritardo | F5.1 | todo |
+| F5.4 | Riepilogo economico, stime vs consuntivi, nessun doppio conteggio | F5.2 | todo |
+
+## Fase 6 — Pratiche di vendita, storico e documenti
+
+| ID | Task | Dip. | Stato |
+|---|---|---|---|
+| F6.1 | Pratica: cliente, ciclo, data, prezzo, bozza/confermata | F5 | todo |
+| F6.2 | Upload multiplo privato per pratica, viste condivise cliente/veicolo | F6.1 | todo |
+| F6.3 | Conferma transazionale, concorrenza, stato commerciale, outbox | F6.1 | todo |
+| F6.4 | Rettifiche autorizzate e tracciate, protezione storico | F6.3 | todo |
+| F6.5 | Differenza gestionale lorda con definizione esplicita | F6.3, F5.4 | todo |
+
+## Fase 7 — Importazione documenti
+
+| ID | Task | Dip. | Stato | Note |
+|---|---|---|---|---|
+| F7.1 | Upload, coda, stati, conservazione privata | F4 | todo | |
+| F7.2 | Astrazione parser, estrazione testo, adattatore OCR configurabile | F7.1 | todo | nessun provider esterno senza approvazione |
+| F7.3 | Anteprima, correzioni, confronto con scheda esistente, conferma | F7.2 | todo | |
+| F7.4 | Parser del documento reale del cliente | F7.2 | blocked | **manca il campione del documento di acquisto** |
+| F7.5 | Documenti illeggibili, campi assenti, duplicati, provider indisponibile | F7.3 | todo | |
+
+## Fase 8 — Motore di pubblicazione e canale sito
+
+| ID | Task | Dip. | Stato |
+|---|---|---|---|
+| F8.1 | Modello pubblicazione/canale, prezzo base/override, stati, versioni | F4, F6 | todo |
+| F8.2 | Servizi publish/update/unpublish, outbox, job idempotenti, retry, diagnostica | F8.1 | todo |
+| F8.3 | Canale sito: approvazione, prima data di pubblicazione, ritiro, invalidazione cache | F8.2 | todo |
+| F8.4 | Eventi di vendita e protezione da job obsoleti | F8.2, F6.3 | todo |
+| F8.5 | Adattatori esterni «non configurati» + simulatore solo dev/test | F8.2 | todo |
+
+Decisione aperta prima di F8: politica annunci esterni per tenant sospeso (D-010).
+
+## Fase 9 — Sito pubblico
+
+| ID | Task | Dip. | Stato | Note |
+|---|---|---|---|---|
+| F9.1 | Direzione grafica (2 proposte), token, tipografia, logo | F8 | blocked | **manca il logo originale**; token provvisori in `app.css` |
+| F9.2 | Home con ultime pubblicazioni | F8.3 | todo | |
+| F9.3 | Catalogo, filtri sticky desktop, drawer mobile, URL condivisibili | F8.3 | todo | |
+| F9.4 | Dettaglio, galleria, contatti, richieste con salvataggio e notifiche | F8.3 | todo | |
+| F9.5 | Chi siamo, Contatti, pagine informative, impostazioni contenuti | F2.4 | todo | dati reali del rivenditore mancanti |
+| F9.6 | SEO, sitemap, accessibilità, immagini, cache, verifica campi privati | F9.2–F9.4 | todo | |
+
+## Fasi 10–12 — Connettori portali
+
+| ID | Task | Dip. | Stato | Blocco |
+|---|---|---|---|---|
+| F10.1–F10.4 | Subito.it | F8 | blocked | percorso autorizzato, specifica, account (vedi `INTEGRATIONS.md`) |
+| F11.1–F11.4 | AutoScout24 Italia | F8 | blocked | specifica italiana e abilitazione |
+| F12.1–F12.4 | Automobile.it | F8 | blocked | interfaccia/intermediario da confermare |
+
+La struttura del connettore (mapping, configurazione, diagnostica) può essere fatta in F8.5 senza sbloccare queste fasi.
+
+## Fase 13 — Dashboard, collaudo, messa online
+
+| ID | Task | Dip. | Stato | Note |
+|---|---|---|---|---|
+| F13.1 | Dashboard | F5, F6, F8, F9 | todo | |
+| F13.2 | Test critici (isolamento, documenti, concorrenza, costi, pubblicazione, esposizione) | tutte | todo | base già presente per l'isolamento |
+| F13.3 | Scenari reali desktop/mobile | F9 | todo | |
+| F13.4 | Configurazione produzione, worker, scheduler, segreti, HTTPS, backup e ripristino | — | blocked | **mancano hosting e dominio** |
+| F13.5 | README installazione, guide, variabili, attivazione portali, materiali mancanti | — | todo | README di sviluppo già presente |
+| F13.6 | Versione revisionabile, rilascio e rollback | F13.4 | blocked | deploy solo con autorizzazione e accessi |
+
+## Checklist scenari di collaudo (spec §7)
+
+| # | Scenario | Stato | Test |
+|---|---|---|---|
+| 1 | Tenant A/B: nessun accesso incrociato (HTTP, pubblico, job) | parziale: utenti, host, sessioni, storage, cache, job | `Tenancy/*` |
+| 2 | Operatore non diventa superadmin né cambia tenant | parziale: tabelle/guard separati, tenant_id immutabile | `TenantIsolationTest`, `TenantAuthenticationTest` |
+| 3–13 | Clienti, veicoli, costi, fornitori, pubblicazioni, vendita, concorrenza, import, sito, riservatezza, ripresa outbox | todo | fasi 3–13 |
