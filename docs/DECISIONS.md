@@ -123,3 +123,15 @@ Subito, AutoScout24 Italia e Automobile.it sono predisposti come canali «non co
 
 ## D-032 — Visibilità dei prezzi di vendita
 Chi gestisce le pratiche (anche gli operatori) vede il prezzo definitivo perché lo inserisce. Il riepilogo con acquisto, costi e differenza gestionale lorda resta riservato a `economics.view`.
+
+## D-039 — Sito pubblico: direzione «Vetrina chiara»
+Due direzioni valutate: A «Officina» (fasce rosse e antracite, tono deciso) e B «Vetrina chiara» (fondo chiaro, schede bianche, rosso solo per prezzo e azioni). Scelta B: foto e prezzi si leggono meglio, regge bene molti annunci e un logo ancora sconosciuto. Il sito è Blade renderizzato dal server (SEO, funziona senza JavaScript), con piccoli miglioramenti progressivi.
+
+## D-040 — Veicoli non più disponibili: 410
+La scheda di un veicolo venduto o ritirato risponde 410 con una pagina che rimanda al catalogo (noindex); le sue foto non sono più servite. Un indirizzo mai esistito o di un altro rivenditore risponde 404. Lo slug dell'indirizzo è cosmetico: quello sbagliato reindirizza (301) al canonico.
+
+## D-041 — Richieste dal sito
+Ogni richiesta viene salvata prima di qualunque notifica; l'email al rivenditore parte in coda e un errore resta visibile sulla richiesta. Antispam senza servizi esterni: campo trappola, tempo minimo di compilazione, limite per IP (memorizzato solo come hash). Una chiave d'invio impedisce doppioni. Le richieste sono gestite dal gestionale («Richieste dal sito», permesso clienti).
+
+## D-042 — Nessun cookie di tracciamento
+Il sito usa solo cookie tecnici (sessione e protezione dei moduli): nessuna analisi, mappa incorporata o pixel, quindi nessun banner di consenso. Aggiungere strumenti di tracciamento richiederà banner e aggiornamento dell'informativa cookie.

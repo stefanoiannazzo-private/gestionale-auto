@@ -32,11 +32,11 @@ class HostResolutionTest extends TestCase
         $this->get($this->tenantUrl('inattesa', '/gestionale/login'))->assertNotFound();
     }
 
-    public function test_active_tenant_serves_site_at_root_and_gestionale_under_path(): void
+    public function test_active_tenant_serves_indexable_site_at_root_and_private_gestionale(): void
     {
         $tenant = $this->makeTenant('alfa');
 
-        $this->get($this->tenantUrl($tenant, '/'))->assertOk()->assertSee($tenant->name)->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->get($this->tenantUrl($tenant, '/'))->assertOk()->assertSee($tenant->name)->assertHeaderMissing('X-Robots-Tag');
         $this->get($this->tenantUrl($tenant, '/gestionale/login'))->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 

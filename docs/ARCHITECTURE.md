@@ -164,6 +164,14 @@ Implementazione (F6):
 - `PublicationService`: `publish` (scheda pronta e non venduta, requisiti del canale), `changePrice`, `unpublish`, `retry`, `entryChanged` (chiamato da `VehicleService` e `PhotoService`: aggiorna i canali o ritira se la scheda non è più pronta, archiviata o venduta; una scheda pronta rimasta senza foto torna in bozza), `withdrawSold` (dall'evento `sale.confirmed`).
 - Ogni cambio incrementa `version` e scrive l'evento outbox `publication.sync`. `PublicationSyncHandler`: versione superata → nessun invio («skipped»); prima di pubblicare rilegge la scheda e il tenant, e se il veicolo è venduto, non pronto o il tenant sospeso ritira invece di pubblicare; errore → stato `error` e nuovo evento rimandato (1, 5, 15, 60, 180 minuti), poi si ferma chiedendo un intervento.
 
+## 9d. Sito pubblico [F9 ✓]
+- Blade server-side sotto i domini tenant (`routes/web.php`, gruppo `site.`), asset separati `resources/css/site.css` e `resources/js/site.ts`.
+- `SiteCatalog`: unica query pubblica (pubblicazione `site` pubblicata + ingresso pronto, in vendita o in trattativa se abilitato), filtri normalizzati, facette in `TenantCache` con chiave legata a `site.catalog.version`.
+- `SiteVehiclePresenter` e `SiteProfile`: liste esplicite di campi pubblici (mai prezzo d'acquisto, telaio, targa, note).
+- Foto pubbliche servite solo se l'ingresso è nel catalogo; logo del tenant da `TenantStorage`.
+- Richieste: `InquiryController` (sito) → tabella `inquiries` → job `NotifyInquiry`; gestione da `/gestionale/richieste`.
+- SEO: canonical, noindex per combinazioni di filtri e pagine oltre la prima, JSON-LD, `sitemap.xml` e `robots.txt` per tenant.
+
 ## 10. Sicurezza trasversale
 
 Noindex su gestionale e superadmin (header e meta). DevTools di Inertia disattivati (registrerebbero le props su disco). Nessun file privato sotto `public/`. Audit senza password/token. CSRF di Laravel attivo sulle rotte web.

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Gestionale;
+use App\Http\Controllers\Site;
 use App\Http\Controllers\Site\RootController;
 use Illuminate\Support\Facades\Route;
 
@@ -87,6 +88,8 @@ Route::middleware(['tenant.host', 'noindex'])
                 Route::get('clienti/{customer}', [Gestionale\CustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
                 Route::get('clienti/{customer}/modifica', [Gestionale\CustomerController::class, 'edit'])->whereNumber('customer')->name('customers.edit');
                 Route::put('clienti/{customer}', [Gestionale\CustomerController::class, 'update'])->whereNumber('customer')->name('customers.update');
+                Route::get('richieste', [Gestionale\InquiryController::class, 'index'])->name('inquiries.index');
+                Route::post('richieste/{inquiry}/gestita', [Gestionale\InquiryController::class, 'handle'])->whereNumber('inquiry')->name('inquiries.handle');
                 Route::post('clienti/{customer}/archivia', [Gestionale\CustomerController::class, 'archive'])->whereNumber('customer')->name('customers.archive');
                 Route::post('clienti/{customer}/ripristina', [Gestionale\CustomerController::class, 'restore'])->whereNumber('customer')->name('customers.restore');
             });
@@ -197,6 +200,22 @@ Route::middleware(['tenant.host', 'noindex'])
             Route::middleware('can:settings.manage')->group(function () {
                 Route::get('impostazioni', [Gestionale\SettingsController::class, 'edit'])->name('settings.edit');
                 Route::put('impostazioni', [Gestionale\SettingsController::class, 'update'])->name('settings.update');
+                Route::post('impostazioni/logo', [Gestionale\SettingsController::class, 'logo'])->name('settings.logo');
+                Route::delete('impostazioni/logo', [Gestionale\SettingsController::class, 'removeLogo'])->name('settings.logo.remove');
             });
         });
     });
+
+// ---- Sito pubblico del rivenditore (solo domini tenant; tenant sospeso → 503) ----
+Route::middleware('tenant.host')->name('site.')->group(function () {
+    Route::get('veicoli', [Site\SiteController::class, 'catalog'])->name('vehicles.index');
+    Route::get('veicoli/{vehicle}', [Site\SiteController::class, 'vehicle'])->name('vehicles.show');
+    Route::get('foto/{photo}/{variant}', [Site\SiteController::class, 'photo'])->whereNumber('photo')->whereIn('variant', ['thumb', 'medium', 'large'])->name('photo');
+    Route::get('logo', [Site\SiteController::class, 'logo'])->name('logo');
+    foreach (['chi-siamo', 'contatti', 'privacy', 'cookie'] as $page) {
+        Route::get($page, fn () => app(Site\SiteController::class)->page($page))->name('page.'.$page);
+    }
+    Route::post('richieste', [Site\InquiryController::class, 'store'])->middleware('throttle:20,1')->name('inquiries.store');
+    Route::get('sitemap.xml', [Site\SiteController::class, 'sitemap'])->name('sitemap');
+    Route::get('robots.txt', [Site\SiteController::class, 'robots'])->name('robots');
+});

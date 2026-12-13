@@ -1,4 +1,4 @@
-@extends('site.layout')
+@extends('site.minimal')
 
 @section('title', 'Servizio temporaneamente non disponibile')
 

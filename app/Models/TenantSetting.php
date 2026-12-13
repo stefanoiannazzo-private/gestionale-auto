@@ -12,7 +12,7 @@ class TenantSetting extends Model
     public const EDITABLE = [
         'display_name', 'legal_name', 'vat_number', 'email', 'phone', 'whatsapp',
         'address_street', 'address_city', 'address_province', 'address_postal_code',
-        'opening_hours', 'about', 'show_negotiating_on_site',
+        'opening_hours', 'about', 'show_negotiating_on_site', 'tagline', 'privacy_text', 'cookie_text',
     ];
 
     protected $fillable = self::EDITABLE;

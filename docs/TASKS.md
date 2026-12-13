@@ -95,12 +95,12 @@ Decisione D-010 sugli annunci esterni dei tenant sospesi: chiesta al committente
 
 | ID | Task | Dip. | Stato | Note |
 |---|---|---|---|---|
-| F9.1 | Direzione grafica (2 proposte), token, tipografia, logo | F8 | blocked | **manca il logo originale**; token provvisori in `app.css` |
-| F9.2 | Home con ultime pubblicazioni | F8.3 | todo | |
-| F9.3 | Catalogo, filtri sticky desktop, drawer mobile, URL condivisibili | F8.3 | todo | |
-| F9.4 | Dettaglio, galleria, contatti, richieste con salvataggio e notifiche | F8.3 | todo | |
-| F9.5 | Chi siamo, Contatti, pagine informative, impostazioni contenuti | F2.4 | todo | dati reali del rivenditore mancanti |
-| F9.6 | SEO, sitemap, accessibilità, immagini, cache, verifica campi privati | F9.2–F9.4 | todo | |
+| F9.1 | Direzione grafica (2 proposte), token, tipografia, logo | F8 | done | scelta «Vetrina chiara» (D-039); caricamento logo dalle impostazioni, **logo originale ancora da ricevere** |
+| F9.2 | Home con ultime pubblicazioni | F8.3 | done | ricerca rapida, ultimi 8 arrivi per prima pubblicazione |
+| F9.3 | Catalogo, filtri sticky desktop, drawer mobile, URL condivisibili | F8.3 | done | parametri italiani validati, valori non validi ignorati |
+| F9.4 | Dettaglio, galleria, contatti, richieste con salvataggio e notifiche | F8.3 | done | invio email reale non verificato (manca SMTP) |
+| F9.5 | Chi siamo, Contatti, pagine informative, impostazioni contenuti | F2.4 | done | dati reali del rivenditore e testi privacy/cookie mancanti |
+| F9.6 | SEO, sitemap, accessibilità, immagini, cache, verifica campi privati | F9.2–F9.4 | done | 410 per venduti/ritirati, JSON-LD, test sui campi privati |
 
 ## Fasi 10–12 — Connettori portali
 

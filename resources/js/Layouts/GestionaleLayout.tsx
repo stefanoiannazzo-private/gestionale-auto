@@ -13,6 +13,7 @@ const NAV: Array<{ title?: string; items: NavItem[] }> = [
         items: [
             { label: 'Veicoli', href: '/veicoli', permission: 'vehicles.manage' },
             { label: 'Clienti', href: '/clienti', permission: 'customers.manage' },
+            { label: 'Richieste dal sito', href: '/richieste', permission: 'customers.manage' },
             { label: 'Fornitori', href: '/fornitori', permission: 'suppliers.manage' },
             { label: 'Lavorazioni', href: '/lavorazioni', permission: 'costs.manage' },
             { label: 'Pratiche di vendita', href: '/pratiche', permission: 'sales.manage' },

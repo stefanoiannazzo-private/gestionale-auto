@@ -54,7 +54,7 @@ Gli host `*.localhost` puntano a 127.0.0.1 nei browser moderni, quindi non serve
 | Indirizzo | Cosa c'è | Accesso demo |
 |---|---|---|
 | http://admin.localhost:8000/admin | area superadmin | `superadmin@demo.invalid` |
-| http://alfa.localhost:8000/ | sito (segnaposto) del tenant DEMO Alfa | — |
+| http://alfa.localhost:8000/ | sito pubblico del tenant DEMO Alfa (catalogo con 8 veicoli fittizi) | — |
 | http://alfa.localhost:8000/gestionale | gestionale DEMO Alfa | `admin@alfa.demo.invalid`, `operatore@alfa.demo.invalid` |
 | http://beta.localhost:8000/gestionale | gestionale DEMO Beta | `admin@beta.demo.invalid`, `operatore@beta.demo.invalid` |
 | qualsiasi altro host | 404 | — |
@@ -80,7 +80,8 @@ php artisan platform:create-superadmin ops@esempio.it --generate               #
 6. Pratiche di vendita: apri la bozza sulla Golf, aggiungi la data e conferma; il veicolo diventa «venduta» e la pratica compare nella scheda del cliente e in quella del veicolo. Come operatore la rettifica non è disponibile.
 7. Importa documento: carica un PDF con testo; dopo la lettura (`php artisan queue:work` in locale) controlla i dati proposti, scegli se creare o aggiornare la scheda e conferma.
 8. Pubblicazioni: nella scheda della Panda › Canali cambia il prezzo del sito o del simulatore (con `CHANNEL_SIMULATOR=true`), poi confermane la vendita: viene ritirata da tutti i canali.
-9. Sospendi il tenant dal superadmin: la sessione aperta viene chiusa e il sito risponde «temporaneamente non disponibile».
+9. Sito: apri http://alfa.localhost:8000/, filtra il catalogo e invia una richiesta da una scheda (attendi qualche secondo prima di inviare: protezione antispam). La trovi in Gestionale › Richieste dal sito; con `php artisan queue:work` l'avviso finisce nel log email.
+10. Sospendi il tenant dal superadmin: la sessione aperta viene chiusa e il sito risponde «temporaneamente non disponibile».
 
 ## Variabili d'ambiente della piattaforma
 

@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * "/" ha due significati: sull'host centrale porta all'area superadmin,
- * su un dominio tenant è la home del sito pubblico (realizzata nella Fase 9).
+ * su un dominio tenant è la home del sito pubblico.
  */
 class RootController extends Controller
 {
@@ -28,8 +28,6 @@ class RootController extends Controller
                 ->header('Retry-After', '3600');
         }
 
-        // Segnaposto fino alla Fase 9: non indicizzabile, nessun dato veicolo.
-        return response()->view('site.placeholder', ['tenant' => $tenant])
-            ->header('X-Robots-Tag', 'noindex, nofollow');
+        return response(app(SiteController::class)->home());
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\CommercialStatus;
 use App\Enums\DomainType;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -10,6 +11,7 @@ use App\Models\CustomerAddress;
 use App\Models\PlatformAdmin;
 use App\Models\Supplier;
 use App\Models\Tenant;
+use App\Models\TenantSetting;
 use App\Models\User;
 use App\Services\Costs\CostService;
 use App\Services\Outbox\OutboxDispatcher;
@@ -94,6 +96,8 @@ class SeedDemo extends Command
 
                 $this->seedRegistry($t['sub']);
                 $this->seedVehicles($admin);
+                $this->seedCatalog($admin);
+                $this->seedSite($t['sub']);
             });
 
             // Consegna subito gli eventi (pubblicazioni, vendite) senza attendere worker o scheduler.
@@ -170,7 +174,7 @@ class SeedDemo extends Command
                 // Pubblicata sul sito; sul simulatore (solo sviluppo) con un prezzo specifico.
                 $publications = app(PublicationService::class);
                 $publications->publish($entry, 'site', null, $admin);
-                if (app(ChannelRegistry::class)->simulatorEnabled()) {
+                if ($i === 0 && app(ChannelRegistry::class)->simulatorEnabled()) {
                     $publications->publish($entry, 'simulator', 869000, $admin);
                 }
             }
@@ -207,6 +211,64 @@ class SeedDemo extends Command
         $sales->confirm($sold->refresh(), $sold->version, $admin);
         $sales->saveDraft(null, ['stock_entry_id' => $entries[1]->id, 'customer_id' => $company->id, 'sale_date' => null,
             'final_price_cents' => 2100000, 'notes' => 'In attesa della fine lavori.'], $admin);
+    }
+
+    /** Altri veicoli fittizi pubblicati sul sito, per vedere home e catalogo con un po' di scelta. */
+    private function seedCatalog(User $admin): void
+    {
+        $service = app(VehicleService::class);
+        $photos = app(PhotoService::class);
+        $publications = app(PublicationService::class);
+        $list = [
+            ['car', 'Toyota', 'Yaris', '1.5 Hybrid Active', 'hybrid_petrol', 'automatic', 2020, 52000, 1490000, 'city_car', [30, 110, 90]],
+            ['car', 'Renault', 'Clio', '1.0 TCe Zen', 'petrol', 'manual', 2021, 34000, 1290000, 'city_car', [200, 150, 40]],
+            ['car', 'Jeep', 'Renegade', '1.6 Mjt Limited', 'diesel', 'manual', 2019, 78000, 1690000, 'suv', [70, 90, 60]],
+            ['car', 'BMW', 'Serie 1', '118d Business', 'diesel', 'automatic', 2018, 96000, 1790000, 'hatchback', [30, 30, 40]],
+            ['car', 'Volkswagen', 'Polo', '1.0 TSI Comfortline', 'petrol', 'manual', 2022, 18000, 1650000, 'city_car', [90, 120, 170]],
+            ['motorcycle', 'Yamaha', 'MT-07', null, 'petrol', 'manual', 2021, 9000, 650000, 'naked', [20, 40, 120]],
+            ['motorcycle', 'Honda', 'CB500X', null, 'petrol', 'manual', 2020, 21000, 590000, 'adventure', [150, 30, 30]],
+        ];
+        foreach ($list as $k => [$type, $make, $model, $version, $fuel, $gearbox, $year, $km, $price, $body, $rgb]) {
+            $entry = $service->save(null, [
+                'type' => $type, 'make' => $make, 'model' => $model, 'version' => $version, 'fuel' => $fuel, 'gearbox' => $gearbox,
+                'registration_year' => $year, 'mileage_km' => $km, 'base_price_cents' => $price, 'body_type' => $body,
+                'plate' => sprintf('ZZ %03d DM', 10 + $k), 'title' => trim("{$make} {$model} {$version}").' DEMO',
+                'displacement_cc' => $type === 'motorcycle' ? ($model === 'MT-07' ? 689 : 471) : null,
+                'public_description' => "Veicolo dimostrativo fittizio, inserito solo per mostrare il sito.\nDati e foto non corrispondono a un mezzo reale.",
+                'features' => $type === 'car' ? ['Climatizzatore', 'Bluetooth', 'Sensori di parcheggio'] : ['ABS'],
+                'purchase_price_cents' => (int) ($price * 0.8), 'purchase_date' => now()->subDays(30 - $k)->toDateString(),
+            ], $admin, true)['entry'];
+            for ($n = 1; $n <= 2; $n++) {
+                $photos->upload($entry, $this->demoImage($rgb, "FOTO DEMO {$n}"), $admin);
+            }
+            $service->markReady($entry->refresh());
+            $pub = $publications->publish($entry, 'site', null, $admin);
+            app(OutboxDispatcher::class)->dispatch();
+            // Date di prima pubblicazione scaglionate, per un ordine «ultimi arrivi» realistico.
+            $pub->refresh()->forceFill(['first_published_at' => now()->subDays(20 - 2 * $k)])->save();
+            if ($k === 2) {
+                $service->setCommercialStatus($entry->refresh(), CommercialStatus::Negotiating);
+            }
+        }
+    }
+
+    /** Dati del rivenditore fittizi e riconoscibili per le pagine del sito. */
+    private function seedSite(string $sub): void
+    {
+        TenantSetting::current()->fill([
+            'display_name' => 'DEMO '.ucfirst($sub).' Auto (fittizio)',
+            'legal_name' => 'Rivenditore Dimostrativo '.ucfirst($sub).' DEMO Srl',
+            'tagline' => 'Auto e moto usate selezionate — sito dimostrativo',
+            'phone' => '+39 000 0000000',
+            'whatsapp' => '+39 000 0000000',
+            'email' => "info@{$sub}.demo.invalid",
+            'address_street' => 'Via Esempio 1',
+            'address_postal_code' => '00000',
+            'address_city' => 'Città Demo',
+            'address_province' => 'XX',
+            'opening_hours' => "Lun–Ven 9:00–12:30 e 15:00–19:00\nSab 9:00–12:30 (orari fittizi)",
+            'about' => "Questo è un rivenditore dimostrativo, con dati inventati.\nServe a mostrare come appariranno la presentazione, i contatti e il catalogo quando inseriremo i dati reali.",
+        ])->save();
     }
 
     /** PDF minimale di una pagina con una riga di testo: solo per la demo. */

@@ -1,6 +1,6 @@
 # Ripresa sessione
 
-Ultimo aggiornamento: 13/12/2026, fine Fase 8 (in attesa del via del committente sulle schermate).
+Ultimo aggiornamento: 13/12/2026, fine Fase 9 (in attesa del via del committente sulle schermate).
 
 ## Stato reale
 - Fase 0 completata: `PROJECT_BRIEF.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TASKS.md`, `INTEGRATIONS.md`.
@@ -12,13 +12,14 @@ Ultimo aggiornamento: 13/12/2026, fine Fase 8 (in attesa del via del committente
 - Fase 6 completata: pratiche di vendita in bozza con allegati multipli privati, conferma transazionale (lock, vincolo unico, snapshot, veicolo → venduto), rettifiche e annullamenti motivati con storico (permesso `sales.correct`), outbox con dispatcher idempotente e retry, storico vendite e allegati condivisi tra scheda cliente e scheda veicolo, differenza gestionale lorda attiva. 125 test passano.
 - Fase 7 completata tranne F7.4: importazione del documento di acquisto con caricamento multiplo privato, lettura in coda (testo PDF in locale, OCR configurabile spento), riconoscimento generico di telaio/targa/km/immatricolazione, revisione con anteprima e confronto con la scheda esistente, conferma esplicita (nuovo veicolo, nuovo ingresso, aggiornamento solo dei campi scelti), gestione di scansioni, PDF danneggiati, file doppi e OCR non disponibile. 140 test passano.
 - Fase 8 completata: pubblicazioni per ciclo e canale con prezzo base ereditato o specifico, stato desiderato/osservato e versioni, sincronizzazione via outbox con nuovi tentativi e diagnostica, canale sito interno con data di prima pubblicazione e invalidazione cache, ritiro automatico alla vendita, all'archiviazione o al ritorno in bozza, protezione dai job obsoleti, portali «non configurati», simulatore solo in sviluppo. Sezione «Pubblicazioni» e scheda veicolo › Canali. 152 test passano.
+- Fase 9 completata: sito pubblico per tenant (home, catalogo con filtri fissi su desktop e pannello su mobile, scheda con galleria e richiesta, Chi siamo, Contatti, Privacy, Cookie), 410 per veicoli non più disponibili, sitemap e robots per tenant, richieste salvate prima della notifica con antispam, pagina «Richieste dal sito» e logo/testi legali nelle impostazioni. 164 test passano.
 - Schermate desktop/mobile verificate con Chrome headless (anche superadmin dopo il login).
 - Non verificato: invio email reale (nessun SMTP configurato); verificato solo con `Mail::fake`.
 
 ## Come riprendere
 1. Leggere la specifica completa e i file in `docs/`.
 2. `composer install && npm install`, configurare `.env` (vedi README), `php artisan migrate`, `php artisan test`.
-3. Prossimo task utile: **F9.1** (sito pubblico: direzione grafica), dopo il via del committente sulle schermate della Fase 8. Il sito legge le pubblicazioni `channel = site`, `state = published` di cicli non venduti, ordinate per `first_published_at`, e usa `site.catalog.version` nelle chiavi di cache. **F7.4** resta bloccato finché non arriva il campione reale del documento di acquisto: quando arriva, scrivere un parser dedicato in `app/Services/Imports/Parsers/`, metterlo in testa a `config/imports.php` e creare fixture anonimizzate.
+3. Prossimo task utile: **F10** (vedi `TASKS.md`), dopo il via del committente sulle schermate della Fase 9. **F7.4** resta bloccato finché non arriva il campione reale del documento di acquisto: quando arriva, scrivere un parser dedicato in `app/Services/Imports/Parsers/`, metterlo in testa a `config/imports.php` e creare fixture anonimizzate.
 
 ## Punti di attenzione
 - Lo stato commerciale «venduta» si imposta solo confermando una pratica; annullando la vendita torna «in vendita».
@@ -30,6 +31,7 @@ Ultimo aggiornamento: 13/12/2026, fine Fase 8 (in attesa del via del committente
 - Mai `Cache::` o `Storage::` diretti per dati di tenant: usare `TenantCache` e `TenantStorage`.
 - In produzione, per leggere le scansioni: installare `tesseract` (lingua `ita`) e `poppler-utils`, poi `IMPORT_OCR_DRIVER=tesseract`.
 - D-010 (annunci esterni alla sospensione del tenant): domanda posta al committente il 13/12/2026, proposta = ritiro. Oggi nessun annuncio esterno esiste e la sincronizzazione non pubblica per tenant sospesi.
+- Le email di avviso delle richieste partono in coda: in locale `MAIL_MAILER=log`, serve `queue:work`.
 - In locale `CHANNEL_SIMULATOR=true` mostra il portale simulato; un titolo con «ERRORE-SIM» fa fallire il simulatore per provare la diagnostica.
 
 ## Materiali mancanti
