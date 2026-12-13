@@ -116,7 +116,7 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 
 | ID | Task | Dip. | Stato | Note |
 |---|---|---|---|---|
-| F13.1 | Dashboard | F5, F6, F8, F9 | todo | |
+| F13.1 | Dashboard | F5, F6, F8, F9 | done | blocchi per permesso, dati economici solo con `economics.view` (D-043) |
 | F13.2 | Test critici (isolamento, documenti, concorrenza, costi, pubblicazione, esposizione) | tutte | todo | base già presente per l'isolamento |
 | F13.3 | Scenari reali desktop/mobile | F9 | todo | |
 | F13.4 | Configurazione produzione, worker, scheduler, segreti, HTTPS, backup e ripristino | — | blocked | **mancano hosting e dominio** |

@@ -1,6 +1,6 @@
 # Ripresa sessione
 
-Ultimo aggiornamento: 13/12/2026, fine Fase 9 (in attesa del via del committente sulle schermate).
+Ultimo aggiornamento: 13/12/2026, F13.1 bacheca completata (in attesa del via del committente sulle schermate).
 
 ## Stato reale
 - Fase 0 completata: `PROJECT_BRIEF.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TASKS.md`, `INTEGRATIONS.md`.
@@ -13,13 +13,14 @@ Ultimo aggiornamento: 13/12/2026, fine Fase 9 (in attesa del via del committente
 - Fase 7 completata tranne F7.4: importazione del documento di acquisto con caricamento multiplo privato, lettura in coda (testo PDF in locale, OCR configurabile spento), riconoscimento generico di telaio/targa/km/immatricolazione, revisione con anteprima e confronto con la scheda esistente, conferma esplicita (nuovo veicolo, nuovo ingresso, aggiornamento solo dei campi scelti), gestione di scansioni, PDF danneggiati, file doppi e OCR non disponibile. 140 test passano.
 - Fase 8 completata: pubblicazioni per ciclo e canale con prezzo base ereditato o specifico, stato desiderato/osservato e versioni, sincronizzazione via outbox con nuovi tentativi e diagnostica, canale sito interno con data di prima pubblicazione e invalidazione cache, ritiro automatico alla vendita, all'archiviazione o al ritorno in bozza, protezione dai job obsoleti, portali «non configurati», simulatore solo in sviluppo. Sezione «Pubblicazioni» e scheda veicolo › Canali. 152 test passano.
 - Fase 9 completata: sito pubblico per tenant (home, catalogo con filtri fissi su desktop e pannello su mobile, scheda con galleria e richiesta, Chi siamo, Contatti, Privacy, Cookie), 410 per veicoli non più disponibili, sitemap e robots per tenant, richieste salvate prima della notifica con antispam, pagina «Richieste dal sito» e logo/testi legali nelle impostazioni. 164 test passano.
+- Fasi 10–12 (portali) bloccate: mancano specifiche e accessi. F13.1 completata: bacheca con indicatori di stock, attività da fare, richieste, lavorazioni in ritardo, problemi di sincronizzazione, veicoli fermi da più tempo e dati economici solo con permesso. 167 test passano.
 - Schermate desktop/mobile verificate con Chrome headless (anche superadmin dopo il login).
 - Non verificato: invio email reale (nessun SMTP configurato); verificato solo con `Mail::fake`.
 
 ## Come riprendere
 1. Leggere la specifica completa e i file in `docs/`.
 2. `composer install && npm install`, configurare `.env` (vedi README), `php artisan migrate`, `php artisan test`.
-3. Prossimo task utile: **F10** (vedi `TASKS.md`), dopo il via del committente sulle schermate della Fase 9. **F7.4** resta bloccato finché non arriva il campione reale del documento di acquisto: quando arriva, scrivere un parser dedicato in `app/Services/Imports/Parsers/`, metterlo in testa a `config/imports.php` e creare fixture anonimizzate.
+3. Prossimo task utile: **F13.2** (test critici) e **F13.3** (scenari reali), dopo il via del committente sulle schermate della bacheca. F10–F12 restano bloccate. **F7.4** resta bloccato finché non arriva il campione reale del documento di acquisto: quando arriva, scrivere un parser dedicato in `app/Services/Imports/Parsers/`, metterlo in testa a `config/imports.php` e creare fixture anonimizzate.
 
 ## Punti di attenzione
 - Lo stato commerciale «venduta» si imposta solo confermando una pratica; annullando la vendita torna «in vendita».

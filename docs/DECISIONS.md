@@ -135,3 +135,6 @@ Ogni richiesta viene salvata prima di qualunque notifica; l'email al rivenditore
 
 ## D-042 — Nessun cookie di tracciamento
 Il sito usa solo cookie tecnici (sessione e protezione dei moduli): nessuna analisi, mappa incorporata o pixel, quindi nessun banner di consenso. Aggiungere strumenti di tracciamento richiederà banner e aggiornamento dell'informativa cookie.
+
+## D-043 — Bacheca per permessi
+Ogni blocco della bacheca viene calcolato e inviato solo se l'utente ha il permesso della sezione collegata. Il costo del magazzino (acquisto + costi consuntivi IVA inclusa, stime escluse) e la differenza gestionale lorda del mese richiedono `economics.view`: agli operatori questi dati non arrivano nemmeno nella risposta. Una sincronizzazione ferma da oltre 15 minuti conta come problema, insieme agli errori.

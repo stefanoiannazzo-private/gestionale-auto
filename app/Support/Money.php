@@ -66,6 +66,8 @@ final class Money
             return null;
         }
 
-        return '€ '.number_format(intdiv($cents, 100), 0, ',', '.').','.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
+        $abs = abs($cents);
+
+        return ($cents < 0 ? '− € ' : '€ ').number_format(intdiv($abs, 100), 0, ',', '.').','.str_pad((string) ($abs % 100), 2, '0', STR_PAD_LEFT);
     }
 }
