@@ -126,6 +126,19 @@ Route::middleware(['tenant.host', 'noindex'])
                     Route::get('{stockEntry}/foto/{photo}/{variant}', [Gestionale\VehiclePhotoController::class, 'show'])
                         ->whereIn('variant', ['thumb', 'medium', 'large'])->name('photos.show');
 
+                    // Lavorazioni e spese del ciclo di stock.
+                    Route::middleware('can:costs.manage')->group(function () {
+                        Route::get('{stockEntry}/lavorazioni/nuova', [Gestionale\WorkOrderController::class, 'create'])->name('works.create');
+                        Route::post('{stockEntry}/lavorazioni', [Gestionale\WorkOrderController::class, 'store'])->name('works.store');
+                        Route::get('{stockEntry}/lavorazioni/{workOrder}/modifica', [Gestionale\WorkOrderController::class, 'edit'])->whereNumber('workOrder')->name('works.edit');
+                        Route::put('{stockEntry}/lavorazioni/{workOrder}', [Gestionale\WorkOrderController::class, 'update'])->whereNumber('workOrder')->name('works.update');
+                        Route::get('{stockEntry}/spese/nuova', [Gestionale\CostController::class, 'create'])->name('costs.create');
+                        Route::post('{stockEntry}/spese', [Gestionale\CostController::class, 'store'])->name('costs.store');
+                        Route::get('{stockEntry}/spese/{cost}/modifica', [Gestionale\CostController::class, 'edit'])->whereNumber('cost')->name('costs.edit');
+                        Route::put('{stockEntry}/spese/{cost}', [Gestionale\CostController::class, 'update'])->whereNumber('cost')->name('costs.update');
+                        Route::delete('{stockEntry}/spese/{cost}', [Gestionale\CostController::class, 'destroy'])->whereNumber('cost')->name('costs.destroy');
+                    });
+
                     // Documenti d'acquisto: contengono dati economici.
                     Route::middleware('can:economics.view')->group(function () {
                         Route::post('{stockEntry}/documenti', [Gestionale\VehicleDocumentController::class, 'store'])->name('documents.store');
@@ -134,6 +147,8 @@ Route::middleware(['tenant.host', 'noindex'])
                     });
                 });
             });
+
+            Route::get('lavorazioni', [Gestionale\WorkOrderController::class, 'index'])->middleware('can:costs.manage')->name('works.index');
 
             Route::get('attivita', Gestionale\AuditController::class)->middleware('can:audit.view')->name('audit');
 

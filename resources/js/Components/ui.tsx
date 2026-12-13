@@ -117,6 +117,13 @@ const statusStyles: Record<string, string> = {
     draft: 'bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-300',
     ready: 'bg-sky-100 text-sky-800',
     archived: 'bg-neutral-200 text-neutral-600',
+    to_start: 'bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-300',
+    in_progress: 'bg-sky-100 text-sky-800',
+    completed: 'bg-green-100 text-green-800',
+    cancelled: 'bg-neutral-200 text-neutral-500 line-through',
+    overdue: 'bg-red-100 text-red-800',
+    estimate: 'bg-amber-100 text-amber-800',
+    actual: 'bg-neutral-100 text-neutral-700',
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {

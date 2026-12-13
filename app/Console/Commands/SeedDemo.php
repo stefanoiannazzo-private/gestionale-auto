@@ -11,6 +11,7 @@ use App\Models\PlatformAdmin;
 use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Costs\CostService;
 use App\Services\Platform\TenantProvisioner;
 use App\Services\Vehicles\PhotoService;
 use App\Services\Vehicles\VehicleService;
@@ -147,6 +148,7 @@ class SeedDemo extends Command
                 'displacement_cc' => 821, 'body_type' => 'naked', 'mileage_km' => 15000, 'photos' => 0],
         ];
         $palette = [[176, 58, 46], [40, 80, 140], [60, 60, 60]];
+        $entries = [];
 
         foreach ($vehicles as $i => $data) {
             $entry = $service->save(null, $data, $admin, true)['entry'];
@@ -156,7 +158,26 @@ class SeedDemo extends Command
             if ($data['ready'] ?? false) {
                 $service->markReady($entry->refresh());
             }
+            $entries[] = $entry;
         }
+
+        // Lavorazioni e spese fittizie: una consuntiva, una in ritardo, una stima, voltura e trasporto.
+        $costs = app(CostService::class);
+        $suppliers = Supplier::query()->orderBy('id')->get();
+        $work = fn (array $d) => array_replace(['assigned_on' => null, 'expected_release_on' => null, 'completed_on' => null, 'notes' => null,
+            'price_cents' => null, 'vat_mode' => 'plus_vat', 'vat_rate_bp' => 2200, 'price_final' => true], $d);
+        $costs->saveWorkOrder($entries[0], null, $work(['supplier_id' => $suppliers[1]->id, 'description' => 'Sostituzione pneumatici DEMO', 'status' => 'completed',
+            'assigned_on' => now()->subDays(15)->toDateString(), 'expected_release_on' => now()->subDays(12)->toDateString(), 'completed_on' => now()->subDays(12)->toDateString(), 'price_cents' => 32000]), $admin);
+        $costs->saveCost($entries[0], null, ['category' => 'transfer', 'supplier_id' => null, 'description' => 'Passaggio di proprietà DEMO', 'incurred_on' => now()->subDays(18)->toDateString(),
+            'kind' => 'actual', 'amount_cents' => 45000, 'vat_mode' => 'no_vat', 'vat_rate_bp' => null], $admin);
+        $costs->saveCost($entries[0], null, ['category' => 'transport', 'supplier_id' => $suppliers[2]->id, 'description' => null, 'incurred_on' => now()->subDays(19)->toDateString(),
+            'kind' => 'actual', 'amount_cents' => 10000, 'vat_mode' => 'plus_vat', 'vat_rate_bp' => 2200], $admin);
+        $costs->saveWorkOrder($entries[1], null, $work(['supplier_id' => $suppliers[0]->id, 'description' => 'Riparazione paraurti posteriore DEMO', 'status' => 'in_progress',
+            'assigned_on' => now()->subDays(6)->toDateString(), 'expected_release_on' => now()->subDays(2)->toDateString(), 'price_cents' => 50000]), $admin);
+        $costs->saveWorkOrder($entries[1], null, $work(['supplier_id' => $suppliers[1]->id, 'description' => 'Tagliando completo DEMO', 'status' => 'to_start',
+            'expected_release_on' => now()->addDays(4)->toDateString(), 'price_cents' => 28000, 'price_final' => false]), $admin);
+        $costs->saveWorkOrder($entries[2], null, $work(['supplier_id' => $suppliers[0]->id, 'description' => 'Verniciatura serbatoio DEMO', 'status' => 'in_progress',
+            'assigned_on' => now()->subDays(1)->toDateString()]), $admin);
     }
 
     private function demoImage(array $rgb, string $label): UploadedFile

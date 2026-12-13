@@ -13,7 +13,6 @@ class DashboardController extends Controller
         // Le sezioni operative arrivano nelle fasi successive: qui sono dichiarate come non ancora disponibili.
         return Inertia::render('Gestionale/Dashboard', [
             'modules' => [
-                ['name' => 'Lavorazioni e costi', 'phase' => 5],
                 ['name' => 'Pratiche di vendita', 'phase' => 6],
                 ['name' => 'Importazione documenti', 'phase' => 7],
                 ['name' => 'Pubblicazioni e canali', 'phase' => 8],

@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Gestionale;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
+use App\Models\WorkOrder;
 use App\Services\Audit\AuditLogger;
+use App\Support\Presenters\CostPresenter;
 use App\Support\Tenancy\TenantContext;
 use App\Support\Validation\ItalianIds;
 use Closure;
@@ -63,9 +66,12 @@ class SupplierController extends Controller
     {
         return Inertia::render('Gestionale/Suppliers/Show', [
             'supplier' => [...$this->detail($supplier), 'address_line' => $supplier->addressLine()],
-            // Si popola con la Fase 5: lavorazioni collegate ai veicoli e ai cicli di stock, con ritardi evidenziati.
-            'works' => [],
-            'worksAvailable' => false,
+            // Lavorazioni affidate a questo fornitore, con ritardi evidenziati (F5.3).
+            'works' => $supplier->workOrders()->with(['cost', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model'])
+                ->orderByRaw("FIELD(status, 'in_progress', 'to_start', 'completed', 'cancelled')")->orderByDesc('id')->limit(200)->get()
+                ->map(fn (WorkOrder $w) => CostPresenter::workOrder($w, withVehicle: true, withSupplier: false)),
+            'worksAvailable' => true,
+            'canCosts' => request()->user()->hasPermission(Permission::CostsManage),
         ]);
     }
 

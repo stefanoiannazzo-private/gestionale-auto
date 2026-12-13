@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { CostCell, ReleaseDate, WorkLink, WorkStatus, type CostAmounts, type WorkRow } from '../../../Components/costs';
 import { Button, Card, EmptyState, Field, StatusBadge, cx, formatDate, formatDateTime, formatNumber } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
@@ -44,8 +45,34 @@ type Vehicle = {
     is_open: boolean;
 };
 type Limits = { photo_max_mb: number; photo_max_count: number; photo_formats: string; photo_min_side: number; document_max_mb: number; document_formats: string };
+type CostRow = CostAmounts & {
+    id: number;
+    category: string;
+    category_label: string;
+    description: string | null;
+    incurred_on: string | null;
+    supplier: { id: number; name: string } | null;
+    work_order_id: number | null;
+    excluded: boolean;
+};
+type Summary = {
+    purchase: string | null;
+    actual_net: string;
+    actual_vat: string;
+    actual_total: string;
+    estimates_total: string;
+    estimates_count: number;
+    gross_cost: string;
+    base_price: string | null;
+    final_price: string | null;
+    gross_difference: string | null;
+};
 type Props = {
     vehicle: Vehicle;
+    canCosts: boolean;
+    works: WorkRow[];
+    costs: CostRow[];
+    summary: Summary | null;
     missing: Missing;
     photos: Photo[];
     documents: Doc[] | null;
@@ -97,7 +124,7 @@ export default function Show(props: Props) {
         { id: 'dati', label: 'Dati tecnici' },
         { id: 'foto', label: 'Foto', count: photos.length },
         { id: 'documenti', label: 'Documenti', hidden: !canEconomics, count: documents?.length },
-        { id: 'costi', label: 'Costi e lavori', phase: 5 },
+        { id: 'costi', label: 'Costi e lavori', count: props.works.length + props.costs.filter((c) => !c.work_order_id).length },
         { id: 'vendita', label: 'Vendita e pratiche', phase: 6 },
         { id: 'canali', label: 'Canali', phase: 8 },
     ];
@@ -211,11 +238,7 @@ export default function Show(props: Props) {
                 {tab === 'dati' && <Technical v={v} />}
                 {tab === 'foto' && <Gallery base={base} photos={photos} limits={limits} />}
                 {tab === 'documenti' && documents && <Documents base={base} documents={documents} limits={limits} />}
-                {tab === 'costi' && (
-                    <Card title="Costi e lavori">
-                        <NotYet phase={5}>Qui compariranno le lavorazioni affidate ai fornitori, le spese di voltura e trasporto e il riepilogo economico di questo ingresso in stock.</NotYet>
-                    </Card>
-                )}
+                {tab === 'costi' && <CostsTab base={base} gestionalePath={gestionalePath} {...props} />}
                 {tab === 'vendita' && (
                     <Card title="Vendita e pratiche">
                         <NotYet phase={6}>
@@ -349,6 +372,149 @@ function Summary({ vehicle: v, missing, photos, commercialOptions, onTab, post }
                     <p className="mt-3 text-xs text-neutral-500">«Pronta» non pubblica nulla: i canali arrivano con la Fase 8.</p>
                 </Card>
             </div>
+        </div>
+    );
+}
+
+function CostsTab({ base, gestionalePath, canCosts, works, costs, summary }: Props & { base: string; gestionalePath: string }) {
+    const others = costs.filter((c) => !c.work_order_id);
+    return (
+        <div className="grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+                {!canCosts ? (
+                    <Card title="Lavorazioni e spese">
+                        <p className="text-sm text-neutral-600">Non hai il permesso per gestire lavorazioni e costi.</p>
+                    </Card>
+                ) : (
+                    <>
+                        <Card
+                            title="Lavorazioni"
+                            actions={
+                                <Link href={`${base}/lavorazioni/nuova`} className="rounded-md bg-brand-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-800">
+                                    Nuova lavorazione
+                                </Link>
+                            }
+                        >
+                            {works.length === 0 ? (
+                                <EmptyState>Nessuna lavorazione. Un veicolo può averne più di una, anche con fornitori diversi.</EmptyState>
+                            ) : (
+                                <ul className="divide-y divide-neutral-100">
+                                    {works.map((w) => (
+                                        <li key={w.id} className={w.overdue ? '-mx-2 rounded-md bg-red-50 px-2' : ''}>
+                                            <div className="flex flex-wrap items-start justify-between gap-3 py-3">
+                                                <div className="min-w-0">
+                                                    <p className="text-sm">
+                                                        <WorkLink w={w} base={gestionalePath}>
+                                                            {w.description}
+                                                        </WorkLink>
+                                                    </p>
+                                                    {w.supplier && (
+                                                        <p className="text-xs text-neutral-600">
+                                                            <Link href={`${gestionalePath}/fornitori/${w.supplier.id}`} className="hover:underline">
+                                                                {w.supplier.name}
+                                                            </Link>
+                                                            {w.assigned_on && ` · affidata il ${formatDate(w.assigned_on)}`}
+                                                        </p>
+                                                    )}
+                                                    <p className="mt-1 text-xs">
+                                                        <ReleaseDate w={w} />
+                                                    </p>
+                                                </div>
+                                                <div className={cx('flex flex-col items-start gap-1 text-sm sm:items-end', w.status === 'cancelled' && 'opacity-60')}>
+                                                    <WorkStatus w={w} />
+                                                    <CostCell cost={w.cost} />
+                                                </div>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </Card>
+
+                        <Card
+                            title="Altre spese"
+                            actions={
+                                <div className="flex gap-2">
+                                    <Link href={`${base}/spese/nuova?categoria=transfer`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
+                                        + Voltura
+                                    </Link>
+                                    <Link href={`${base}/spese/nuova?categoria=transport`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
+                                        + Trasporto
+                                    </Link>
+                                    <Link href={`${base}/spese/nuova?categoria=other`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
+                                        + Altro
+                                    </Link>
+                                </div>
+                            }
+                        >
+                            {others.length === 0 ? (
+                                <EmptyState>Nessuna spesa di voltura, trasporto o altro.</EmptyState>
+                            ) : (
+                                <ul className="divide-y divide-neutral-100">
+                                    {others.map((c) => (
+                                        <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                                            <div className="min-w-0 text-sm">
+                                                <Link href={`${base}/spese/${c.id}/modifica`} className="font-medium text-brand-800 hover:underline">
+                                                    {c.category_label}
+                                                    {c.description ? `: ${c.description}` : ''}
+                                                </Link>
+                                                <p className="text-xs text-neutral-600">{[c.supplier?.name, c.incurred_on ? formatDate(c.incurred_on) : null].filter(Boolean).join(' · ') || '—'}</p>
+                                            </div>
+                                            <div className="flex flex-col items-start gap-1 text-sm sm:items-end">
+                                                <CostCell cost={c} />
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </Card>
+                    </>
+                )}
+            </div>
+
+            <div>
+                {summary ? (
+                    <Card title="Riepilogo economico">
+                        <dl className="space-y-2 text-sm">
+                            <Row label="Prezzo di acquisto" value={summary.purchase ?? 'Non indicato'} />
+                            <Row label="Costi consuntivi (IVA inclusa dove presente)" value={summary.actual_total} />
+                            <p className="pl-3 text-xs text-neutral-500">
+                                di cui imponibile {summary.actual_net} e IVA {summary.actual_vat}
+                            </p>
+                            <div className="border-t border-neutral-200 pt-2">
+                                <Row label="Costo complessivo lordo gestionale" value={summary.gross_cost} strong />
+                            </div>
+                            {summary.estimates_count > 0 && (
+                                <div className="rounded-md bg-amber-50 px-3 py-2 text-amber-950">
+                                    <Row label={summary.estimates_count === 1 ? 'Stima ancora aperta (esclusa)' : `${summary.estimates_count} stime ancora aperte (escluse)`} value={summary.estimates_total} />
+                                </div>
+                            )}
+                            <div className="border-t border-neutral-200 pt-2">
+                                <Row label="Prezzo di pubblicazione" value={summary.base_price ?? '—'} />
+                                <Row label="Prezzo definitivo" value={summary.final_price ?? 'dalla pratica (F6)'} />
+                                <Row label="Differenza gestionale lorda" value={summary.gross_difference ?? '—'} strong />
+                            </div>
+                        </dl>
+                        <p className="mt-4 text-xs text-neutral-600">
+                            La differenza gestionale lorda è prezzo definitivo − prezzo di acquisto − costi consuntivi. Non è un utile netto, né un calcolo fiscale del margine o una liquidazione IVA. Le stime
+                            e le lavorazioni annullate non entrano nei totali.
+                        </p>
+                    </Card>
+                ) : (
+                    <Card title="Riepilogo economico">
+                        <p className="text-sm text-neutral-600">Visibile solo a chi ha il permesso sui dati economici.</p>
+                    </Card>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+    return (
+        <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-neutral-700">{label}</dt>
+            <dd className={cx('text-right whitespace-nowrap', strong && 'font-semibold')}>{value}</dd>
         </div>
     );
 }

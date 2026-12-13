@@ -25,7 +25,7 @@ I sottodomini della piattaforma sono verificati alla creazione. I domini persona
 Nessuna password generata o comunicata dal superadmin. Il link (token SHA-256, 72 h di default) viene mostrato una sola volta; senza SMTP va consegnato a mano (come in RicettaQuadra). Dalla Fase 2 l'invio sarà via email.
 
 ## D-007 — Denaro in centesimi interi, arrotondamento per voce
-Importi in centesimi (`BIGINT`), IVA calcolata e arrotondata *half-up* per singola voce, totali come somma delle voci. Esempio di riferimento: 500,00 € + IVA 22% = 110,00 € di IVA, 610,00 € totali. (Da implementare in Fase 5.)
+Importi in centesimi (`BIGINT`), IVA calcolata e arrotondata *half-up* per singola voce, totali come somma delle voci. Esempio di riferimento: 500,00 € + IVA 22% = 110,00 € di IVA, 610,00 € totali. (Implementato in Fase 5: `VatCalculator`.)
 
 ## D-008 — Ciclo di stock come entità distinta dal veicolo
 Veicolo fisico (`vehicles`) ≠ ciclo di stock (`stock_entries`, acquisto/costi/pubblicazione/stato commerciale) ≠ pratica (`sales`). Un riacquisto crea un nuovo ciclo senza toccare lo storico.
@@ -84,3 +84,12 @@ Prezzo, data e documenti d'acquisto sono visibili e modificabili solo con `econo
 
 ## D-025 — Foto private finché non pubblicate
 Originale e varianti stanno sul disco privato; il gestionale le serve tramite controller autorizzato. Le varianti WebP sono ricodificate (EXIF e posizione GPS rimossi, orientamento applicato). Il sito (Fase 9) esporrà solo le varianti dei veicoli pubblicati.
+
+## D-026 — Lavorazioni e costi: chi vede cosa
+Chi ha `costs.manage` (anche gli operatori) registra lavorazioni e spese e ne vede gli importi, perché li inserisce. Il riepilogo economico (prezzo d'acquisto, costo complessivo, differenza gestionale lorda) richiede `economics.view`.
+
+## D-027 — Stime e consuntivi
+Il prezzo di una lavorazione è una stima finché non viene segnato «definitivo»; le spese scelgono stima o consuntivo. Il riepilogo somma solo i consuntivi e mostra a parte le stime aperte. Le lavorazioni annullate restano visibili ma escluse dai totali. Il prezzo della lavorazione è la sua unica voce di costo: le voci «lavorazione» non si creano né modificano come spese (vincoli UNIQUE e CHECK nel database).
+
+## D-028 — Differenza gestionale lorda
+Calcolata solo con il prezzo definitivo della pratica (Fase 6): prezzo definitivo − prezzo d'acquisto − costi consuntivi. L'interfaccia la definisce esplicitamente come non utile netto, non margine fiscale, non liquidazione IVA. Nessun automatismo fiscale.

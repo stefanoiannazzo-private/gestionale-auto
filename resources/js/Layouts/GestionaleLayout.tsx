@@ -14,7 +14,7 @@ const NAV: Array<{ title?: string; items: NavItem[] }> = [
             { label: 'Veicoli', href: '/veicoli', permission: 'vehicles.manage' },
             { label: 'Clienti', href: '/clienti', permission: 'customers.manage' },
             { label: 'Fornitori', href: '/fornitori', permission: 'suppliers.manage' },
-            { label: 'Lavorazioni e costi', phase: 5 },
+            { label: 'Lavorazioni', href: '/lavorazioni', permission: 'costs.manage' },
             { label: 'Pratiche di vendita', phase: 6 },
             { label: 'Importa documento', phase: 7 },
             { label: 'Pubblicazioni', phase: 8 },

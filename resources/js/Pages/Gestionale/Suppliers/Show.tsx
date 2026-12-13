@@ -1,4 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { CostCell, ReleaseDate, WorkLink, WorkStatus, type WorkRow } from '../../../Components/costs';
 import { Button, Card, EmptyState, formatDateTime } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
@@ -14,7 +15,9 @@ type Props = {
         notes: string | null;
         archived_at: string | null;
     };
+    works: WorkRow[];
     worksAvailable: boolean;
+    canCosts: boolean;
 };
 
 function Item({ label, value }: { label: string; value: string | null }) {
@@ -26,7 +29,7 @@ function Item({ label, value }: { label: string; value: string | null }) {
     );
 }
 
-export default function Show({ supplier, worksAvailable }: Props) {
+export default function Show({ supplier, works, worksAvailable, canCosts }: Props) {
     const { gestionalePath } = usePage<SharedProps>().props;
     const url = `${gestionalePath}/fornitori/${supplier.id}`;
     return (
@@ -67,11 +70,37 @@ export default function Show({ supplier, worksAvailable }: Props) {
                 </Card>
             )}
             <Card title="Storico lavorazioni">
-                {worksAvailable ? null : (
-                    <EmptyState>
-                        Le lavorazioni arrivano con la Fase 5. Qui comparirà ogni lavoro affidato a questo fornitore, con veicolo, stato, data presunta di rilascio e
-                        ritardi evidenziati.
-                    </EmptyState>
+                {!worksAvailable ? null : works.length === 0 ? (
+                    <EmptyState>Nessuna lavorazione affidata a questo fornitore.</EmptyState>
+                ) : (
+                    <ul className="divide-y divide-neutral-100">
+                        {works.map((w) => (
+                            <li key={w.id} className={w.overdue ? '-mx-2 rounded-md bg-red-50 px-2' : ''}>
+                                <div className="flex flex-wrap items-start justify-between gap-3 py-3">
+                                    <div className="min-w-0">
+                                        <p className="text-sm">
+                                            {canCosts ? <WorkLink w={w} base={gestionalePath}>{w.description}</WorkLink> : <span className="font-medium">{w.description}</span>}
+                                        </p>
+                                        {w.vehicle && (
+                                            <p className="text-xs text-neutral-600">
+                                                <Link href={`${gestionalePath}/veicoli/${w.vehicle.id}#costi`} className="hover:underline">
+                                                    {w.vehicle.title}
+                                                    {w.vehicle.plate ? ` · ${w.vehicle.plate}` : ''}
+                                                </Link>
+                                            </p>
+                                        )}
+                                        <p className="mt-1 text-xs">
+                                            <ReleaseDate w={w} />
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-col items-start gap-1 text-sm sm:items-end">
+                                        <WorkStatus w={w} />
+                                        <CostCell cost={w.cost} />
+                                    </div>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
                 )}
             </Card>
         </GestionaleLayout>

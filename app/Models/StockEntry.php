@@ -63,6 +63,16 @@ class StockEntry extends Model
         return $this->hasMany(Document::class)->orderByDesc('id');
     }
 
+    public function workOrders(): HasMany
+    {
+        return $this->hasMany(WorkOrder::class)->orderByRaw("FIELD(status, 'in_progress', 'to_start', 'completed', 'cancelled')")->orderBy('expected_release_on')->orderBy('id');
+    }
+
+    public function costs(): HasMany
+    {
+        return $this->hasMany(CostEntry::class)->orderBy('incurred_on')->orderBy('id');
+    }
+
     public function displayTitle(): string
     {
         return $this->title ?: ($this->vehicle?->name() ?: 'Veicolo senza titolo');

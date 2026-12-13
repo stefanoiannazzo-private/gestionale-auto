@@ -107,8 +107,8 @@ Tabelle in **grassetto** già create in Fase 1. Tutte le tabelle di tenant hanno
 | Ciclo di stock | `stock_entries` (F4 ✓) | veicolo, data e prezzo d'acquisto in **centesimi** (nessuna IVA aggiunta), km all'ingresso, stato commerciale `for_sale/negotiating/sold`, stato editoriale `draft/ready/archived`, titolo, descrizione pubblica, prezzo base in centesimi, note interne; colonna generata `open_vehicle_id` + `UNIQUE(tenant_id, open_vehicle_id)`: al massimo un ciclo non venduto per veicolo |
 | Documento privato | `documents` (F4 ✓ / F6) | F4: `stock_entry_id` obbligatorio, categoria `purchase`, path privato, mime reale, dimensione, sha256, autore. F6 aggiunge `sale_id` e il vincolo CHECK «esattamente uno» |
 | Foto | `stock_photos` (F4 ✓) | posizione, copertina unica per ciclo (colonna generata `cover_stock_entry_id` + UNIQUE), cartella privata con originale e varianti WebP `thumb/medium/large`, dimensioni, sha256 |
-| Lavorazione | `work_orders` (F5) | ciclo di stock, fornitore, descrizione, stato `to_start/in_progress/completed/cancelled`, date affidamento/presunta rilascio/completamento |
-| Voce di costo | `cost_entries` (F5) | ciclo di stock, categoria `work/transfer/transport/other`, `work_order_id` unico se lavorazione (1 lavorazione = 1 voce), `kind` estimate/actual, modalità `plus_vat/no_vat`, aliquota, imponibile, IVA, totale in **centesimi interi** |
+| Lavorazione | `work_orders` (F5 ✓) | ciclo di stock e fornitore con FK composite, descrizione, stato `to_start/in_progress/completed/cancelled`, date affidamento / rilascio previsto / completamento; ritardo = aperta con rilascio previsto passato; «in corso» senza data = da completare |
+| Voce di costo | `cost_entries` (F5 ✓) | ciclo di stock, categoria `work/transfer/transport/other`, `UNIQUE(work_order_id)` e CHECK «categoria work ⇔ work_order_id presente» (1 lavorazione = 1 voce, mai a mano), `kind` estimate/actual, `vat_mode` plus_vat/no_vat, aliquota in centesimi di punto, importo inserito, imponibile, IVA e totale in **centesimi interi** (CHECK totale = imponibile + IVA) |
 | Pratica di vendita | `sales` (F6) | ciclo di stock, cliente, stato `draft/confirmed/cancelled`, data e prezzo definitivo (centesimi), snapshot cliente/veicolo alla conferma, `version` per concorrenza; **indice unico su `confirmed_stock_entry_id`** (colonna valorizzata solo se confermata) per impedire due vendite confermate |
 | Rettifica | `sale_amendments` (F6) | chi, quando, prima/dopo, motivo |
 | Canale | `channel_accounts` (F8) | tenant × canale, configurazione e credenziali cifrate, copertura auto/moto, responsabile del canale (software/intermediario), stato abilitazione |
@@ -129,7 +129,7 @@ Nessuna cancellazione a cascata di entità con storico economico: archiviazione 
 | Commerciale (ciclo stock) | in vendita, in trattativa, venduta | «venduta» solo tramite conferma pratica |
 | Editoriale (ciclo stock) | bozza, pronta, archiviata | separato dal commerciale; incompleto = bozza salvabile |
 | Pratica | bozza, confermata, annullata | annullamento tracciato e motivato |
-| Lavorazione | da iniziare, in corso, completata, annullata | in corso senza data presunta = «da completare» |
+| Lavorazione | `work_orders` (F5 ✓) | ciclo di stock e fornitore con FK composite, descrizione, stato `to_start/in_progress/completed/cancelled`, date affidamento / rilascio previsto / completamento; ritardo = aperta con rilascio previsto passato; «in corso» senza data = da completare |
 | Pubblicazione (osservato) | non configurato, non pubblicato, da completare, in coda, in elaborazione, inviato/in attesa di conferma, pubblicato, aggiornamento pendente, rimozione pendente, rimosso, errore | lo stato desiderato è separato |
 
 ## 9. Flusso di vendita (F6, disegno)

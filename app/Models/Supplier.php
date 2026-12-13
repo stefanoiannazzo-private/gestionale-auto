@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Supplier extends Model
 {
@@ -37,5 +38,10 @@ class Supplier extends Model
         $cityLine = trim(implode(' ', array_filter([$this->postal_code, $this->city, $this->province ? "({$this->province})" : null])));
 
         return implode(', ', array_filter([$this->street, $cityLine]));
+    }
+
+    public function workOrders(): HasMany
+    {
+        return $this->hasMany(WorkOrder::class);
     }
 }

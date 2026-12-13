@@ -48,6 +48,11 @@ final class AuditLabels
         'document.uploaded' => 'Documento caricato',
         'document.downloaded' => 'Documento scaricato',
         'document.deleted' => 'Documento eliminato',
+        'work_order.created' => 'Lavorazione registrata',
+        'work_order.updated' => 'Lavorazione modificata',
+        'cost.created' => 'Spesa registrata',
+        'cost.updated' => 'Spesa modificata',
+        'cost.deleted' => 'Spesa eliminata',
     ];
 
     public static function label(string $action): string

@@ -11,15 +11,19 @@ use App\Enums\MotorcycleCategory;
 use App\Enums\Permission;
 use App\Enums\VehicleType;
 use App\Http\Controllers\Controller;
+use App\Models\CostEntry;
 use App\Models\Document;
 use App\Models\StockEntry;
 use App\Models\StockPhoto;
 use App\Models\User;
+use App\Models\WorkOrder;
+use App\Services\Costs\CostService;
 use App\Services\Vehicles\MakeCatalog;
 use App\Services\Vehicles\Publishability;
 use App\Services\Vehicles\VehicleException;
 use App\Services\Vehicles\VehicleService;
 use App\Support\Money;
+use App\Support\Presenters\CostPresenter;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +42,7 @@ class VehicleController extends Controller
         private readonly VehicleService $vehicles,
         private readonly Publishability $publishability,
         private readonly MakeCatalog $catalog,
+        private readonly CostService $costs,
     ) {}
 
     public function index(Request $request): Response
@@ -159,6 +164,15 @@ class VehicleController extends Controller
                 'created_at' => $c->created_at?->toIso8601String(),
             ]),
             'canEconomics' => $economics,
+            'canCosts' => $user->hasPermission(Permission::CostsManage),
+            'works' => $user->hasPermission(Permission::CostsManage)
+                ? $e->workOrders()->with(['supplier', 'cost'])->get()->map(fn (WorkOrder $w) => CostPresenter::workOrder($w))->values()
+                : [],
+            'costs' => $user->hasPermission(Permission::CostsManage)
+                ? $e->costs()->with(['supplier', 'workOrder'])->get()->map(fn (CostEntry $c) => CostPresenter::cost($c))->values()
+                : [],
+            // Riepilogo economico: solo con economics.view (contiene il prezzo d'acquisto).
+            'summary' => $economics ? $this->formatSummary($this->costs->summary($e)) : null,
             'canNewCycle' => ! $v->stockEntries->contains(fn (StockEntry $c) => $c->isOpen()),
             'limits' => $this->limits(),
             'commercialOptions' => array_values(array_filter(CommercialStatus::options(), fn ($o) => $o['value'] !== 'sold')),
@@ -236,6 +250,24 @@ class VehicleController extends Controller
         }
 
         return back()->with('status', $ok);
+    }
+
+    /** @param  array<string, ?int>  $s @return array<string, mixed> */
+    private function formatSummary(array $s): array
+    {
+        return [
+            'purchase' => Money::format($s['purchase_cents']),
+            'actual_net' => Money::format($s['actual_net_cents']),
+            'actual_vat' => Money::format($s['actual_vat_cents']),
+            'actual_total' => Money::format($s['actual_total_cents']),
+            'estimates_total' => Money::format($s['estimates_total_cents']),
+            'estimates_count' => $s['estimates_count'],
+            'gross_cost' => Money::format($s['gross_cost_cents']),
+            'base_price' => Money::format($s['base_price_cents']),
+            'final_price' => Money::format($s['final_price_cents']),
+            'gross_difference' => $s['gross_difference_cents'] === null ? null
+                : ($s['gross_difference_cents'] < 0 ? '− '.Money::format(-$s['gross_difference_cents']) : Money::format($s['gross_difference_cents'])),
+        ];
     }
 
     private function canEconomics(User $user): bool

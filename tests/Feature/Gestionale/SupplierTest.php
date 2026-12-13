@@ -64,7 +64,7 @@ class SupplierTest extends TestCase
         $id = DB::table('suppliers')->where('company_name', 'Officina 07')->value('id');
         $this->post($this->url("/{$id}/archivia"));
         $this->get($this->url())->assertInertia(fn (AssertableInertia $p) => $p->where('suppliers.total', 24));
-        $this->get($this->url("/{$id}"))->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('worksAvailable', false));
+        $this->get($this->url("/{$id}"))->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('worksAvailable', true)->has('works', 0));
     }
 
     public function test_suppliers_are_isolated_between_tenants(): void

@@ -54,10 +54,10 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato |
 |---|---|---|---|
-| F5.1 | Lavorazioni con fornitore, ciclo stock, stati e date | F4 | todo |
-| F5.2 | Costi lavorazione/voltura/trasporto con/senza IVA (+ «Altro» come estensione) | F5.1 | todo |
-| F5.3 | Storico nel fornitore e nel veicolo, indicatori di ritardo | F5.1 | todo |
-| F5.4 | Riepilogo economico, stime vs consuntivi, nessun doppio conteggio | F5.2 | todo |
+| F5.1 | Lavorazioni con fornitore, ciclo stock, stati e date | F4 | done |
+| F5.2 | Costi lavorazione/voltura/trasporto con/senza IVA (+ «Altro» come estensione) | F5.1 | done |
+| F5.3 | Storico nel fornitore e nel veicolo, indicatori di ritardo | F5.1 | done |
+| F5.4 | Riepilogo economico, stime vs consuntivi, nessun doppio conteggio | F5.2 | done |
 
 ## Fase 6 — Pratiche di vendita, storico e documenti
 
