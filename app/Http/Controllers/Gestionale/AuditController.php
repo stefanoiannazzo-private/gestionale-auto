@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Gestionale;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Customer;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\AuditLabels;
 use App\Support\Tenancy\TenantContext;
@@ -24,6 +26,10 @@ class AuditController extends Controller
             ->merge($logs->getCollection()->where('subject_type', 'User')->pluck('subject_id'))
             ->filter()->unique();
         $names = User::query()->whereKey($userIds)->pluck('name', 'id');
+        $customers = Customer::query()->with('addresses')->whereKey($logs->getCollection()->where('subject_type', 'Customer')->pluck('subject_id'))->get()
+            ->mapWithKeys(fn (Customer $c) => [$c->id => 'Cliente: '.$c->displayName()]);
+        $suppliers = Supplier::query()->whereKey($logs->getCollection()->where('subject_type', 'Supplier')->pluck('subject_id'))
+            ->pluck('company_name', 'id')->map(fn ($n) => 'Fornitore: '.$n);
 
         return Inertia::render('Gestionale/Audit/Index', [
             'logs' => $logs->through(fn (AuditLog $a) => [
@@ -35,7 +41,12 @@ class AuditController extends Controller
                     'platform_admin' => 'COMETOWEB (piattaforma)',
                     default => 'Sistema',
                 },
-                'subject' => $a->subject_type === 'User' ? ($names[$a->subject_id] ?? null) : null,
+                'subject' => match ($a->subject_type) {
+                    'User' => $names[$a->subject_id] ?? null,
+                    'Customer' => $customers[$a->subject_id] ?? null,
+                    'Supplier' => $suppliers[$a->subject_id] ?? null,
+                    default => null,
+                },
                 'ip' => $a->ip_address,
             ]),
         ]);

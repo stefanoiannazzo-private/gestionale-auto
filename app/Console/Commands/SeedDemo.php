@@ -5,7 +5,10 @@ namespace App\Console\Commands;
 use App\Enums\DomainType;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Models\Customer;
+use App\Models\CustomerAddress;
 use App\Models\PlatformAdmin;
+use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Platform\TenantProvisioner;
@@ -79,6 +82,8 @@ class SeedDemo extends Command
                 $operator->status = UserStatus::Active;
                 $operator->password = $password;
                 $operator->save();
+
+                $this->seedRegistry($t['sub']);
             });
 
             $this->info("Creato {$t['name']} su http://{$t['sub']}.{$base}");
@@ -92,5 +97,31 @@ class SeedDemo extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** Anagrafiche fittizie, riconoscibili dal suffisso DEMO e da indirizzi/email non reali. */
+    private function seedRegistry(string $sub): void
+    {
+        $people = [
+            ['Mario', 'Rossi DEMO', 'Torino', true],
+            ['Lucia', 'Verdi DEMO', 'Asti', false],
+            ['Paolo', 'Bianchi DEMO', 'Cuneo', true],
+        ];
+        foreach ($people as $i => [$first, $last, $city, $same]) {
+            $c = new Customer(['kind' => 'private', 'first_name' => $first, 'last_name' => $last, 'phone' => '+39 000 000000'.$i,
+                'email' => strtolower($first).".{$sub}@demo.invalid", 'domicile_same_as_residence' => $same]);
+            $c->save();
+            $c->addresses()->save(new CustomerAddress(['type' => 'residence', 'street' => 'Via Esempio '.($i + 1), 'postal_code' => '00000', 'city' => $city, 'province' => 'XX']));
+            if (! $same) {
+                $c->addresses()->save(new CustomerAddress(['type' => 'domicile', 'street' => 'Corso Fittizio 9', 'postal_code' => '00000', 'city' => 'Alba', 'province' => 'XX']));
+            }
+        }
+        $company = new Customer(['kind' => 'company', 'company_name' => 'Noleggi Esempio DEMO Srl', 'vat_number' => '00743110157', 'contact_name' => 'Giulia Neri DEMO', 'email' => "noleggi.{$sub}@demo.invalid"]);
+        $company->save();
+        $company->addresses()->save(new CustomerAddress(['type' => 'registered_office', 'street' => 'Via Industria 1', 'postal_code' => '00000', 'city' => 'Torino', 'province' => 'XX']));
+
+        foreach (['Carrozzeria Esempio DEMO', 'Gommista Fittizio DEMO', 'Trasporti Demo DEMO'] as $j => $name) {
+            (new Supplier(['company_name' => $name, 'street' => 'Via Officine '.($j + 1), 'postal_code' => '00000', 'city' => 'Torino', 'province' => 'XX', 'phone' => '+39 000 111111'.$j]))->save();
+        }
     }
 }

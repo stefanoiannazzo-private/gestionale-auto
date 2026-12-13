@@ -80,6 +80,28 @@ Route::middleware(['tenant.host', 'noindex'])
                 Route::post('utenti/{user}/link-accesso', [Gestionale\UserController::class, 'accessLink'])->whereNumber('user')->name('users.access-link');
             });
 
+            Route::middleware('can:customers.manage')->group(function () {
+                Route::get('clienti', [Gestionale\CustomerController::class, 'index'])->name('customers.index');
+                Route::get('clienti/nuovo', [Gestionale\CustomerController::class, 'create'])->name('customers.create');
+                Route::post('clienti', [Gestionale\CustomerController::class, 'store'])->name('customers.store');
+                Route::get('clienti/{customer}', [Gestionale\CustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
+                Route::get('clienti/{customer}/modifica', [Gestionale\CustomerController::class, 'edit'])->whereNumber('customer')->name('customers.edit');
+                Route::put('clienti/{customer}', [Gestionale\CustomerController::class, 'update'])->whereNumber('customer')->name('customers.update');
+                Route::post('clienti/{customer}/archivia', [Gestionale\CustomerController::class, 'archive'])->whereNumber('customer')->name('customers.archive');
+                Route::post('clienti/{customer}/ripristina', [Gestionale\CustomerController::class, 'restore'])->whereNumber('customer')->name('customers.restore');
+            });
+
+            Route::middleware('can:suppliers.manage')->group(function () {
+                Route::get('fornitori', [Gestionale\SupplierController::class, 'index'])->name('suppliers.index');
+                Route::get('fornitori/nuovo', [Gestionale\SupplierController::class, 'create'])->name('suppliers.create');
+                Route::post('fornitori', [Gestionale\SupplierController::class, 'store'])->name('suppliers.store');
+                Route::get('fornitori/{supplier}', [Gestionale\SupplierController::class, 'show'])->whereNumber('supplier')->name('suppliers.show');
+                Route::get('fornitori/{supplier}/modifica', [Gestionale\SupplierController::class, 'edit'])->whereNumber('supplier')->name('suppliers.edit');
+                Route::put('fornitori/{supplier}', [Gestionale\SupplierController::class, 'update'])->whereNumber('supplier')->name('suppliers.update');
+                Route::post('fornitori/{supplier}/archivia', [Gestionale\SupplierController::class, 'archive'])->whereNumber('supplier')->name('suppliers.archive');
+                Route::post('fornitori/{supplier}/ripristina', [Gestionale\SupplierController::class, 'restore'])->whereNumber('supplier')->name('suppliers.restore');
+            });
+
             Route::get('attivita', Gestionale\AuditController::class)->middleware('can:audit.view')->name('audit');
 
             Route::middleware('can:settings.manage')->group(function () {

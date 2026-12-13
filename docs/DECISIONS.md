@@ -60,3 +60,12 @@ Inviti e reset avviati dall'admin: con un mailer reale il link parte via email e
 
 ## D-017 — Utenti mai eliminati
 Gli utenti si disattivano (sessioni chiuse, link revocati), non si cancellano: l'audit e, dalle fasi successive, lo storico operativo restano attribuibili. Deve restare sempre almeno un amministratore attivo; nessuno può disattivarsi o cambiarsi ruolo/permessi. Le modifiche agli admin bloccano le righe admin del tenant (`SELECT … FOR UPDATE`) per evitare che due richieste concorrenti rimuovano entrambi gli ultimi admin.
+
+## D-018 — Anagrafiche archiviate, non cancellate
+Clienti e fornitori si archiviano e si ripristinano; non esiste la cancellazione. Le pratiche di vendita e le lavorazioni future devono restare collegate all'anagrafica originale. Gli archiviati sono nascosti dagli elenchi salvo filtro dedicato.
+
+## D-019 — Doppioni segnalati, mai uniti
+Al salvataggio si cercano anagrafiche simili (stessa P.IVA, codice fiscale, email o nominativo). Se ce ne sono, il salvataggio si ferma e mostra l'elenco: l'utente conferma esplicitamente che si tratta di un soggetto diverso. Nessuna fusione automatica.
+
+## D-020 — Controllo P.IVA
+P.IVA italiana: 11 cifre con verifica della cifra di controllo. P.IVA estera: ammessa con prefisso paese di due lettere, senza verifica (nessun servizio esterno VIES usato). Codice fiscale: solo controllo del formato.

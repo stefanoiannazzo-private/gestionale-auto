@@ -59,6 +59,8 @@ Gli host `*.localhost` puntano a 127.0.0.1 nei browser moderni, quindi non serve
 | http://beta.localhost:8000/gestionale | gestionale DEMO Beta | `admin@beta.demo.invalid`, `operatore@beta.demo.invalid` |
 | qualsiasi altro host | 404 | — |
 
+I tenant demo contengono anche clienti e fornitori fittizi (nomi con "DEMO", email `.invalid`, telefoni `+39 000 ...`).
+
 Tutte le password demo sono quella passata a `demo:seed`. Il comando rifiuta `APP_ENV` diverso da `local`/`testing`.
 
 ### Primo superadmin (ambienti reali)

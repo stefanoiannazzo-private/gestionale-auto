@@ -35,10 +35,10 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato |
 |---|---|---|---|
-| F3.1 | Clienti privati/aziende, indirizzi, domicilio coincidente, note, ricerca | F2 | todo |
-| F3.2 | Fornitori: dati base, ricerca, paginazione | F2 | todo |
-| F3.3 | Viste storico vendite/lavorazioni (vuote finché F5/F6); niente upload sul cliente | F3.1, F3.2 | todo |
-| F3.4 | Archiviazione anagrafiche usate, segnalazione duplicati senza fusioni automatiche | F3.1 | todo |
+| F3.1 | Clienti privati/aziende, indirizzi, domicilio coincidente, note, ricerca | F2 | done |
+| F3.2 | Fornitori: dati base, ricerca, paginazione | F2 | done |
+| F3.3 | Viste storico vendite/lavorazioni (vuote finché F5/F6); niente upload sul cliente | F3.1, F3.2 | done |
+| F3.4 | Archiviazione anagrafiche usate, segnalazione duplicati senza fusioni automatiche | F3.1 | done |
 
 ## Fase 4 — Veicoli, acquisti e galleria
 

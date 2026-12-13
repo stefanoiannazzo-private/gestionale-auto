@@ -25,6 +25,14 @@ final class AuditLabels
         'user.password_reset' => 'Password reimpostata',
         'user.password_changed' => 'Password cambiata',
         'user.password_reset_requested' => 'Recupero password richiesto',
+        'customer.created' => 'Cliente registrato',
+        'customer.updated' => 'Cliente modificato',
+        'customer.archived' => 'Cliente archiviato',
+        'customer.restored' => 'Cliente ripristinato',
+        'supplier.created' => 'Fornitore registrato',
+        'supplier.updated' => 'Fornitore modificato',
+        'supplier.archived' => 'Fornitore archiviato',
+        'supplier.restored' => 'Fornitore ripristinato',
     ];
 
     public static function label(string $action): string
