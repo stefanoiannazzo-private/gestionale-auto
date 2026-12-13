@@ -148,6 +148,15 @@ Implementazione (F6):
 - `SaleService`: `saveDraft`, `confirm`, `cancelDraft`, `correct`, `cancelConfirmed`; tutto in transazione con lock su pratica e ciclo.
 - Outbox: `Outbox::record()` scrive nella transazione e chiede `ProcessOutbox` dopo il commit; `OutboxDispatcher` usa `FOR UPDATE SKIP LOCKED`, esegue l'handler nel contesto del tenant, segna `processed_at` (idempotenza) e in caso di errore ritenta con attesa crescente (2, 4, 8… fino a 60 minuti). Handler in `config/outbox.php`: oggi `sale.confirmed` registra che non ci sono pubblicazioni da ritirare (canali dalla Fase 8), `sale.cancelled` non fa nulla (nessuna ripubblicazione automatica).
 
+## 9b. Importazione documenti di acquisto [F7 ✓, parser reale in attesa]
+
+- Tabella `document_imports` (tenant): file privato in `tenants/{id}/imports/`, `sha256` per segnalare lo stesso file caricato due volte, stato `queued → processing → needs_review | failed → confirmed | discarded`, testo estratto, proposte in `fields` (chiave → `{value, source}`), avvisi, errore.
+- `ProcessDocumentImport` (job di tenant, `TenantAware`) chiama `DocumentImportService::process()`: blocco della riga per evitare doppie letture; `TextExtractor` legge il testo dei PDF in locale (smalot/pdfparser); senza testo usa l'adattatore `OcrEngine` (`config/imports.php`: `none` predefinito, `tesseract` locale con `pdftoppm` per i PDF scansionati). Nessun invio a servizi esterni.
+- Parser in `config('imports.parsers')`, interfaccia `PurchaseDocumentParser`: restituiscono solo valori presenti nel testo. Oggi c'è solo `GenericIdentifiersParser` (telaio, targa italiana, km con etichetta, data di prima immatricolazione con etichetta; più valori diversi → avviso, nessuna scelta). Il parser del documento reale (F7.4) si aggiunge in testa all'elenco.
+- Errori spiegabili (`ImportException`): stato `failed`, compilazione manuale sempre possibile, «Riprova» rimette in coda.
+- Conferma esplicita (`confirm`): nuovo veicolo (bloccata se il telaio esiste; targa uguale richiede conferma «veicolo diverso»), nuovo ingresso di un veicolo venduto, oppure aggiornamento dell'ingresso aperto **solo nei campi spuntati**. La scheda resta in bozza; il file viene copiato tra i documenti d'acquisto. Prezzo e data d'acquisto solo con `economics.view`.
+- Scarto: file e testo eliminati.
+
 ## 10. Sicurezza trasversale
 
 Noindex su gestionale e superadmin (header e meta). DevTools di Inertia disattivati (registrerebbero le props su disco). Nessun file privato sotto `public/`. Audit senza password/token. CSRF di Laravel attivo sulle rotte web.

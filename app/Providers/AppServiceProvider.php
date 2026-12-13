@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Enums\Permission;
 use App\Models\User;
+use App\Services\Imports\Ocr\NullOcr;
+use App\Services\Imports\Ocr\OcrEngine;
+use App\Services\Imports\Ocr\TesseractOcr;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Queue\Events\JobExceptionOccurred;
@@ -19,6 +22,12 @@ class AppServiceProvider extends ServiceProvider
     {
         // Scoped: azzerato a ogni richiesta e a ogni job del worker.
         $this->app->scoped(TenantContext::class);
+
+        // OCR delle scansioni: adattatore scelto da configurazione, predefinito «none».
+        $this->app->bind(OcrEngine::class, fn () => match (config('imports.ocr.driver')) {
+            'tesseract' => new TesseractOcr,
+            default => new NullOcr,
+        });
     }
 
     public function boot(): void

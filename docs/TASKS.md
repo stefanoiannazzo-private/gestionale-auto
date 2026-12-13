@@ -73,11 +73,11 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato | Note |
 |---|---|---|---|---|
-| F7.1 | Upload, coda, stati, conservazione privata | F4 | todo | |
-| F7.2 | Astrazione parser, estrazione testo, adattatore OCR configurabile | F7.1 | todo | nessun provider esterno senza approvazione |
-| F7.3 | Anteprima, correzioni, confronto con scheda esistente, conferma | F7.2 | todo | |
+| F7.1 | Upload, coda, stati, conservazione privata | F4 | done | |
+| F7.2 | Astrazione parser, estrazione testo, adattatore OCR configurabile | F7.1 | done | testo PDF in locale; OCR `none`/`tesseract` locale; nessun provider esterno |
+| F7.3 | Anteprima, correzioni, confronto con scheda esistente, conferma | F7.2 | done | |
 | F7.4 | Parser del documento reale del cliente | F7.2 | blocked | **manca il campione del documento di acquisto** |
-| F7.5 | Documenti illeggibili, campi assenti, duplicati, provider indisponibile | F7.3 | todo | |
+| F7.5 | Documenti illeggibili, campi assenti, duplicati, provider indisponibile | F7.3 | done | |
 
 ## Fase 8 — Motore di pubblicazione e canale sito
 

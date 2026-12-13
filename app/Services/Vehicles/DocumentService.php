@@ -71,6 +71,41 @@ class DocumentService
         }
     }
 
+    /** Documento d'acquisto creato da un file già nel disco privato del tenant (es. importazione): copia separata. */
+    public function attachStored(StockEntry $entry, string $sourcePath, string $originalName, string $mime, ?string $description, User $by): Document
+    {
+        if (! $this->storage->owns($sourcePath)) {
+            throw new \InvalidArgumentException('File non appartenente al tenant.');
+        }
+        $ext = $mime === 'application/pdf' ? 'pdf' : ($mime === 'image/png' ? 'png' : 'jpg');
+        $path = $this->storage->path('documents/purchase/'.$entry->id.'/'.Str::uuid()->toString().'.'.$ext);
+        $this->storage->disk()->copy($sourcePath, $path);
+
+        try {
+            return DB::transaction(function () use ($entry, $path, $originalName, $mime, $description, $by) {
+                $disk = $this->storage->disk();
+                $doc = new Document([
+                    'category' => DocumentCategory::Purchase,
+                    'description' => $description,
+                    'path' => $path,
+                    'original_name' => mb_substr($originalName, 0, 255),
+                    'mime' => $mime,
+                    'size' => $disk->size($path),
+                    'sha256' => hash('sha256', (string) $disk->get($path)),
+                ]);
+                $doc->stock_entry_id = $entry->id;
+                $doc->uploaded_by = $by->id;
+                $doc->save();
+                $this->audit->log('document.uploaded', $entry, ['document_id' => $doc->id, 'category' => $doc->category->value]);
+
+                return $doc;
+            });
+        } catch (\Throwable $e) {
+            $this->storage->disk()->delete($path);
+            throw $e;
+        }
+    }
+
     public function delete(StockEntry|Sale $owner, Document $document): void
     {
         $path = $document->path;

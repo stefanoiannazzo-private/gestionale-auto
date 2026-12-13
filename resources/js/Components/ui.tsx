@@ -124,6 +124,11 @@ const statusStyles: Record<string, string> = {
     overdue: 'bg-red-100 text-red-800',
     estimate: 'bg-amber-100 text-amber-800',
     confirmed: 'bg-green-100 text-green-800',
+    queued: 'bg-neutral-100 text-neutral-700',
+    processing: 'bg-sky-100 text-sky-800',
+    needs_review: 'bg-amber-100 text-amber-800',
+    failed: 'bg-red-100 text-red-800',
+    discarded: 'bg-neutral-200 text-neutral-500',
     actual: 'bg-neutral-100 text-neutral-700',
 };
 

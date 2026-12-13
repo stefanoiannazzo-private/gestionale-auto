@@ -168,6 +168,18 @@ Route::middleware(['tenant.host', 'noindex'])
                 });
             });
 
+            Route::middleware('can:imports.manage')->prefix('importazioni')->name('imports.')->group(function () {
+                Route::get('/', [Gestionale\DocumentImportController::class, 'index'])->name('index');
+                Route::post('/', [Gestionale\DocumentImportController::class, 'store'])->name('store');
+                Route::whereNumber('import')->group(function () {
+                    Route::get('{import}', [Gestionale\DocumentImportController::class, 'show'])->name('show');
+                    Route::get('{import}/file', [Gestionale\DocumentImportController::class, 'file'])->name('file');
+                    Route::post('{import}/riprova', [Gestionale\DocumentImportController::class, 'retry'])->name('retry');
+                    Route::post('{import}/conferma', [Gestionale\DocumentImportController::class, 'confirm'])->name('confirm');
+                    Route::post('{import}/scarta', [Gestionale\DocumentImportController::class, 'discard'])->name('discard');
+                });
+            });
+
             Route::get('lavorazioni', [Gestionale\WorkOrderController::class, 'index'])->middleware('can:costs.manage')->name('works.index');
 
             Route::get('attivita', Gestionale\AuditController::class)->middleware('can:audit.view')->name('audit');

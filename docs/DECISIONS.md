@@ -103,5 +103,14 @@ Una vendita confermata non si modifica direttamente. Data, prezzo e cliente si c
 ## D-031 — Eventi di vendita onesti
 L'evento `sale.confirmed` viene sempre scritto e consegnato, ma finché non esistono canali (Fase 8) il suo esito dichiara «nessuna pubblicazione attiva da ritirare». Nessun ritiro viene simulato. L'annullamento di una vendita non ripubblica nulla in automatico.
 
+## D-033 — Importazione: nessun provider esterno, OCR locale opzionale
+Il testo dei PDF si legge sul server (libreria PHP, nessun servizio). Le scansioni richiedono OCR: l'adattatore è spento per impostazione predefinita e può usare Tesseract installato sul server. Un provider OCR esterno (a pagamento o no) richiede approvazione esplicita perché trasmette dati personali a terzi.
+
+## D-034 — Proposte, non dati
+Ciò che si legge dal documento è una proposta etichettata «dal documento». Un campo non trovato resta vuoto («da inserire»), mai stimato. Valori ambigui (più telai, più chilometraggi) non vengono scelti. Su una scheda esistente si scrivono solo i campi spuntati: di default solo quelli vuoti sulla scheda (più km e acquisto per un nuovo ingresso).
+
+## D-035 — Parser generico dichiarato
+Fino all'arrivo del campione reale (F7.4) è attivo solo un riconoscimento generico di identificativi standard, dichiarato come tale nell'interfaccia. Le fixture di test sono documenti sintetici senza dati personali.
+
 ## D-032 — Visibilità dei prezzi di vendita
 Chi gestisce le pratiche (anche gli operatori) vede il prezzo definitivo perché lo inserisce. Il riepilogo con acquisto, costi e differenza gestionale lorda resta riservato a `economics.view`.

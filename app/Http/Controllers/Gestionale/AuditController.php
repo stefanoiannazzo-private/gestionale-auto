@@ -53,6 +53,7 @@ class AuditController extends Controller
                     'Supplier' => $suppliers[$a->subject_id] ?? null,
                     'StockEntry' => $vehicles[$a->subject_id] ?? null,
                     'Sale' => $sales[$a->subject_id] ?? null,
+                    'DocumentImport' => 'Importazione n. '.$a->subject_id,
                     default => null,
                 },
                 'ip' => $a->ip_address,

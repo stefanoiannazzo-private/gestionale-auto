@@ -59,6 +59,10 @@ final class AuditLabels
         'sale.draft_cancelled' => 'Bozza di pratica annullata',
         'sale.corrected' => 'Vendita rettificata',
         'sale.cancelled' => 'Vendita confermata annullata',
+        'import.uploaded' => 'Documento di acquisto caricato per importazione',
+        'import.viewed' => 'Documento importato consultato',
+        'import.confirmed' => 'Dati importati confermati',
+        'import.discarded' => 'Importazione scartata',
     ];
 
     public static function label(string $action): string
