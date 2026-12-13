@@ -39,12 +39,22 @@ ssh root@IP-DEL-SERVER
 apt update && apt upgrade -y
 curl -fsSL https://get.docker.com | sh
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable
+# utente dedicato all'applicazione (anche per i rilasci da GitHub)
+adduser --disabled-password --gecos "" deploy && usermod -aG docker deploy
+install -d -o deploy -g deploy /opt/gestionale-auto
 ```
+Da qui in poi i comandi si eseguono come `deploy`: `su - deploy`.
 
-## 4. Scaricare il codice
-Token GitHub in sola lettura sul solo repository `gestionale-auto` (Settings › Developer settings › Fine-grained tokens, permesso Contents: Read-only), poi:
+## 4. Scaricare il codice (deploy key in sola lettura)
+Sul server, come utente `deploy`:
 ```bash
-git clone https://github.com/stefanoiannazzo-private/gestionale-auto.git /opt/gestionale-auto
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/github_gestionale -C "server-davidegallogarage"
+cat ~/.ssh/github_gestionale.pub
+printf 'Host github.com\n  IdentityFile ~/.ssh/github_gestionale\n' >> ~/.ssh/config
+```
+Su GitHub › repository `gestionale-auto` › Settings › **Deploy keys** › Add deploy key: incolla la chiave pubblica, **senza** «Allow write access». Poi:
+```bash
+git clone git@github.com:stefanoiannazzo-private/gestionale-auto.git /opt/gestionale-auto
 ```
 
 ## 5. Configurare
@@ -81,6 +91,18 @@ La password viene chiesta e non compare a schermo. Poi su `https://admin.davideg
 - Il giorno dopo: un backup in `deploy/docker/backups/`.
 
 ## 9. Aggiornare
+**Da GitHub (consigliato):** Actions › **deploy** › Run workflow, indicando ramo o tag. Il workflow esegue prima tutti i test, poi si collega al server, fa una copia di sicurezza e aggiorna. Una volta sola, configurare:
+1. Sul server, come utente `deploy`, una chiave SSH usata solo da GitHub per entrare:
+   ```bash
+   ssh-keygen -t ed25519 -N "" -f ~/actions_key -C "github-actions"
+   cat ~/actions_key.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+   cat ~/actions_key            # da copiare nel segreto DEPLOY_SSH_KEY, poi: rm ~/actions_key
+   ssh-keyscan -t ed25519 localhost | sed "s/^localhost/IP-DEL-SERVER/"   # → DEPLOY_KNOWN_HOSTS
+   ```
+2. GitHub › Settings › Secrets and variables › Actions › New repository secret: `DEPLOY_HOST` (IP), `DEPLOY_USER` (`deploy`), `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`.
+3. Facoltativo: Settings › Environments › `production` › Required reviewers, per approvare ogni rilascio.
+
+**A mano dal server:**
 ```bash
 cd /opt/gestionale-auto && git pull
 cd deploy/docker && docker compose up -d --build

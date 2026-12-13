@@ -1,0 +1,55 @@
+name: deploy
+
+# Rilascio sul server di produzione (davidegallogarage.com). Solo manuale: Actions › deploy › Run workflow.
+# Segreti richiesti (Settings › Secrets and variables › Actions):
+#   DEPLOY_HOST         IP o nome del server
+#   DEPLOY_USER         utente SSH sul server (es. deploy)
+#   DEPLOY_SSH_KEY      chiave privata SSH dedicata al rilascio (la pubblica va nel server, ~/.ssh/authorized_keys)
+#   DEPLOY_KNOWN_HOSTS  riga del server prodotta da: ssh-keyscan -t ed25519 IP-DEL-SERVER
+# Il server scarica il codice con una deploy key in sola lettura (vedi docs/PUBBLICAZIONE_VPS.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Ramo, tag o commit da rilasciare'
+        required: true
+        default: 'fase-0-1'
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Prepara la connessione SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Rilascia sul server
+        env:
+          REF: ${{ inputs.ref }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$USER@$HOST" bash -s -- "$REF" <<'REMOTE'
+          set -euo pipefail
+          REF="$1"
+          cd /opt/gestionale-auto
+          git fetch --tags --prune origin
+          git checkout --quiet --detach "origin/$REF" 2>/dev/null || git checkout --quiet --detach "$REF"
+          echo "Versione: $(git log --oneline -1)"
+          cd deploy/docker
+          docker compose restart backup          # copia di sicurezza prima di aggiornare
+          sleep 20
+          docker compose up -d --build --remove-orphans
+          docker compose ps
+          REMOTE
