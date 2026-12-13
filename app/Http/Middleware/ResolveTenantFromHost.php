@@ -30,6 +30,13 @@ class ResolveTenantFromHost
         $this->context->clear();
         $host = TenantDomain::normalizeHost($request->getHost());
 
+        // Operazioni di sistema (routes/system.php): protette da chiave, nessun tenant.
+        if ($request->is('_sistema/*')) {
+            $request->attributes->set(self::AREA, 'system');
+
+            return $next($request);
+        }
+
         if (in_array($host, config('platform.central_hosts'), true)) {
             $request->attributes->set(self::AREA, 'central');
             Auth::shouldUse('platform');

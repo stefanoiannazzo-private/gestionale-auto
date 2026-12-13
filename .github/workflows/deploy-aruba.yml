@@ -1,0 +1,132 @@
+name: deploy-aruba
+
+# Rilascio sull'hosting condiviso Aruba (Hosting Easy Linux, senza SSH). Solo manuale: Actions › deploy-aruba › Run workflow.
+# Guida completa: docs/PUBBLICAZIONE_ARUBA.md
+#
+# Segreti richiesti (Settings › Secrets and variables › Actions › Secrets), inseriti dal titolare:
+#   FTP_USERNAME, FTP_PASSWORD          accesso FTP del pannello Aruba
+#   DB_HOST, DB_DATABASE, DB_USERNAME, DB_PASSWORD   database MySQL creato nel pannello Aruba
+#   APP_KEY                             base64:... (openssl rand -base64 32), da non cambiare mai più
+#   SYSTEM_TOKEN                        64 caratteri esadecimali (openssl rand -hex 32)
+#   MAIL_PASSWORD                       casella noreply@<dominio> (facoltativo: senza, le email finiscono nel log)
+#   SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD  solo per il primo rilascio (crea l'account superadmin)
+# Variabili facoltative (Settings › Secrets and variables › Actions › Variables):
+#   SITE_DOMAIN (default davidegallogarage.it), FTP_HOST (default ftp.<dominio>), MAIL_USERNAME, TRUSTED_PROXIES
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Ramo, tag o commit da rilasciare'
+        required: true
+        default: 'fase-0-1'
+      superadmin:
+        description: 'Crea il primo superadmin (solo al primo rilascio)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DOMAIN: ${{ vars.SITE_DOMAIN || 'davidegallogarage.it' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, intl, fileinfo, gd, zip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Dipendenze di produzione e asset
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          npm ci
+          npm run build
+
+      - name: Pacchetto e archivio
+        run: |
+          deploy/aruba/package.sh "$RUNNER_TEMP/dist"
+          deploy/aruba/archivio.sh "$RUNNER_TEMP/dist" "$RUNNER_TEMP/_rilascio.zip"
+          echo "Versione: $(git log --oneline -1)"
+
+      - name: Configurazione (.env) dai segreti
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          SYSTEM_TOKEN: ${{ secrets.SYSTEM_TOKEN }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_DATABASE: ${{ secrets.DB_DATABASE }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          MAIL_USERNAME: ${{ vars.MAIL_USERNAME }}
+          TRUSTED_PROXIES: ${{ vars.TRUSTED_PROXIES }}
+        run: |
+          for v in APP_KEY SYSTEM_TOKEN DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::Manca il segreto $v"; exit 1; }
+          done
+          [[ "$APP_KEY" == base64:* ]] || { echo "::error::APP_KEY deve iniziare con base64:"; exit 1; }
+          [ ${#SYSTEM_TOKEN} -ge 40 ] || { echo "::error::SYSTEM_TOKEN troppo corto (almeno 40 caratteri)"; exit 1; }
+          php deploy/aruba/scrivi-env.php > "$RUNNER_TEMP/env"
+          echo "Configurazione scritta ($(wc -l < "$RUNNER_TEMP/env") righe)"
+
+      - name: Caricamento via FTP
+        env:
+          FTP_HOST: ${{ vars.FTP_HOST || format('ftp.{0}', vars.SITE_DOMAIN || 'davidegallogarage.it') }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          [ -n "$FTP_USERNAME" ] && [ -n "$LFTP_PASSWORD" ] || { echo "::error::Mancano FTP_USERNAME o FTP_PASSWORD"; exit 1; }
+          sudo apt-get install -y -qq lftp > /dev/null
+          D="$RUNNER_TEMP/dist"
+          # La password passa da LFTP_PASSWORD (--env-password), mai sulla riga di comando.
+          lftp -e "
+            set ftp:ssl-allow true; set net:max-retries 3; set net:timeout 30; set ftp:passive-mode true;
+            open --env-password -u \"$FTP_USERNAME\" \"$FTP_HOST\";
+            mkdir -p -f laravel;
+            put -O laravel \"$D/laravel/.htaccess\" -o .htaccess;
+            put -O laravel \"$RUNNER_TEMP/env\" -o .env;
+            put \"$D/_installa.php\" -o _installa.php;
+            put -O laravel \"$RUNNER_TEMP/_rilascio.zip\" -o _rilascio.zip;
+            bye"
+
+      - name: Installazione sul server
+        env:
+          TOKEN: ${{ secrets.SYSTEM_TOKEN }}
+        run: |
+          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -w '\n%{http_code}' "https://$DOMAIN/_installa.php")
+          echo "$out" | head -n -1
+          [ "$(echo "$out" | tail -n1)" = 200 ] || { echo "::error::Installazione non riuscita"; exit 1; }
+
+      - name: Migrazioni, cache e diagnosi
+        env:
+          TOKEN: ${{ secrets.SYSTEM_TOKEN }}
+        run: |
+          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "https://$DOMAIN/_sistema/aggiorna")
+          echo "$out" | head -n -1
+          [ "$(echo "$out" | tail -n1)" = 200 ] || { echo "::error::Aggiornamento non riuscito"; exit 1; }
+
+      - name: Primo superadmin
+        if: ${{ inputs.superadmin }}
+        env:
+          TOKEN: ${{ secrets.SYSTEM_TOKEN }}
+          EMAIL: ${{ secrets.SUPERADMIN_EMAIL }}
+          PASSWORD: ${{ secrets.SUPERADMIN_PASSWORD }}
+        run: |
+          [ -n "$EMAIL" ] && [ -n "$PASSWORD" ] || { echo "::error::Mancano SUPERADMIN_EMAIL o SUPERADMIN_PASSWORD"; exit 1; }
+          curl -sS --max-time 60 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' \
+            --data-urlencode "email=$EMAIL" --data-urlencode "name=Superadmin" --data-urlencode "password=$PASSWORD" \
+            "https://$DOMAIN/_sistema/primo-superadmin"

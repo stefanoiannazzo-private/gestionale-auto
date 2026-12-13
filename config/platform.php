@@ -23,6 +23,13 @@ return [
     'invitation_ttl_hours' => (int) env('PLATFORM_INVITATION_TTL_HOURS', 72),
 
     /*
+     * Chiave per le operazioni di sistema via HTTPS (/_sistema/*) su hosting senza SSH:
+     * aggiornamento del database dopo un rilascio, attività periodiche, primo superadmin.
+     * Vuota o più corta di 40 caratteri: le operazioni non esistono (404).
+     */
+    'system_token' => (string) env('SYSTEM_TOKEN', ''),
+
+    /*
      * Politica per i tenant sospesi (documentata in docs/DECISIONS.md, D-010):
      * - gestionale: sessioni esistenti invalidate, nuovi accessi rifiutati;
      * - sito pubblico: pagina 503 "temporaneamente non disponibile", noindex, nessun dato veicolo;

@@ -1,0 +1,30 @@
+name: attivita-aruba
+
+# Al posto del cron sull'hosting condiviso: ogni 10 minuti chiama /_sistema/attivita
+# (eventi di pubblicazione in sospeso o da ritentare). Gira solo dopo il primo rilascio:
+# finché la variabile ARUBA_ATTIVO non vale "si" non fa nulla.
+# GitHub può ritardare le esecuzioni pianificate di qualche minuto: va bene per questi recuperi.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: attivita-aruba
+  cancel-in-progress: false
+
+jobs:
+  attivita:
+    if: ${{ vars.ARUBA_ATTIVO == 'si' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Chiama le attività periodiche
+        env:
+          TOKEN: ${{ secrets.SYSTEM_TOKEN }}
+          DOMAIN: ${{ vars.SITE_DOMAIN || 'davidegallogarage.it' }}
+        run: |
+          out=$(curl -sS --max-time 90 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "https://$DOMAIN/_sistema/attivita")
+          echo "$out" | head -n -1
+          [ "$(echo "$out" | tail -n1)" = 200 ]
