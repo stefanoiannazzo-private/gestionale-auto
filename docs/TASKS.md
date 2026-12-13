@@ -44,11 +44,11 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato |
 |---|---|---|---|
-| F4.1 | Veicoli auto/moto + cicli di stock, prezzo acquisto senza IVA aggiunta | F3 | todo |
-| F4.2 | Elenco con ricerca titolo/targa/VIN/marca-modello e filtri | F4.1 | todo |
-| F4.3 | Scheda a sezioni (le non sviluppate dichiarate) | F4.1 | todo |
-| F4.4 | Galleria, copertina, riordino, varianti, documento privato d'acquisto | F4.1 | todo |
-| F4.5 | Duplicati, campi mancanti, requisiti di pubblicabilità separati dal salvataggio | F4.1 | todo |
+| F4.1 | Veicoli auto/moto + cicli di stock, prezzo acquisto senza IVA aggiunta | F3 | done |
+| F4.2 | Elenco con ricerca titolo/targa/VIN/marca-modello e filtri | F4.1 | done |
+| F4.3 | Scheda a sezioni (le non sviluppate dichiarate) | F4.1 | done |
+| F4.4 | Galleria, copertina, riordino, varianti, documento privato d'acquisto | F4.1 | done |
+| F4.5 | Duplicati, campi mancanti, requisiti di pubblicabilità separati dal salvataggio | F4.1 | done |
 
 ## Fase 5 — Lavorazioni e costi
 

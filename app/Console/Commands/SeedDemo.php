@@ -12,8 +12,11 @@ use App\Models\Supplier;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Platform\TenantProvisioner;
+use App\Services\Vehicles\PhotoService;
+use App\Services\Vehicles\VehicleService;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Console\Command;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Dati dimostrativi FITTIZI, solo per ambienti locali/test.
@@ -84,6 +87,7 @@ class SeedDemo extends Command
                 $operator->save();
 
                 $this->seedRegistry($t['sub']);
+                $this->seedVehicles($admin);
             });
 
             $this->info("Creato {$t['name']} su http://{$t['sub']}.{$base}");
@@ -123,5 +127,56 @@ class SeedDemo extends Command
         foreach (['Carrozzeria Esempio DEMO', 'Gommista Fittizio DEMO', 'Trasporti Demo DEMO'] as $j => $name) {
             (new Supplier(['company_name' => $name, 'street' => 'Via Officine '.($j + 1), 'postal_code' => '00000', 'city' => 'Torino', 'province' => 'XX', 'phone' => '+39 000 111111'.$j]))->save();
         }
+    }
+
+    /** Veicoli fittizi (targhe ZZ…DM, titoli con DEMO) e foto sintetiche generate al volo. */
+    private function seedVehicles(User $admin): void
+    {
+        $service = app(VehicleService::class);
+        $photos = app(PhotoService::class);
+        $vehicles = [
+            ['type' => 'car', 'make' => 'Fiat', 'model' => 'Panda', 'version' => '1.2 Easy', 'plate' => 'ZZ 001 DM', 'fuel' => 'petrol', 'gearbox' => 'manual',
+                'registration_year' => 2019, 'registration_month' => 4, 'displacement_cc' => 1242, 'power_kw' => 51, 'body_type' => 'city_car', 'doors' => 5, 'seats' => 5,
+                'color' => 'Bianco', 'emission_class' => 'Euro 6d-TEMP', 'mileage_km' => 48000, 'title' => 'Fiat Panda 1.2 Easy DEMO', 'base_price_cents' => 890000,
+                'purchase_price_cents' => 650000, 'purchase_date' => now()->subDays(20)->toDateString(),
+                'public_description' => "Veicolo dimostrativo fittizio.\nTagliandi regolari, climatizzatore, radio Bluetooth.", 'features' => ['Climatizzatore', 'Bluetooth', 'Alzacristalli elettrici'], 'photos' => 3, 'ready' => true],
+            ['type' => 'car', 'make' => 'Volkswagen', 'model' => 'Golf', 'version' => '2.0 TDI Style', 'plate' => 'ZZ 002 DM', 'fuel' => 'diesel', 'gearbox' => 'automatic',
+                'registration_year' => 2021, 'mileage_km' => 62000, 'title' => 'Volkswagen Golf 2.0 TDI DEMO', 'base_price_cents' => 2190000, 'purchase_price_cents' => 1750000,
+                'purchase_date' => now()->subDays(5)->toDateString(), 'photos' => 1],
+            ['type' => 'motorcycle', 'make' => 'Ducati', 'model' => 'Monster', 'plate' => 'ZZ 03 DM', 'fuel' => 'petrol', 'registration_year' => 2018,
+                'displacement_cc' => 821, 'body_type' => 'naked', 'mileage_km' => 15000, 'photos' => 0],
+        ];
+        $palette = [[176, 58, 46], [40, 80, 140], [60, 60, 60]];
+
+        foreach ($vehicles as $i => $data) {
+            $entry = $service->save(null, $data, $admin, true)['entry'];
+            for ($n = 1; $n <= $data['photos']; $n++) {
+                $photos->upload($entry, $this->demoImage($palette[($i + $n) % 3], "FOTO DEMO {$n}"), $admin);
+            }
+            if ($data['ready'] ?? false) {
+                $service->markReady($entry->refresh());
+            }
+        }
+    }
+
+    private function demoImage(array $rgb, string $label): UploadedFile
+    {
+        $img = imagecreatetruecolor(1200, 800);
+        for ($y = 0; $y < 800; $y++) {
+            $f = 0.6 + 0.4 * ($y / 800);
+            imageline($img, 0, $y, 1199, $y, (int) imagecolorallocate($img, (int) ($rgb[0] * $f), (int) ($rgb[1] * $f), (int) ($rgb[2] * $f)));
+        }
+        // Scritta grande: testo disegnato in piccolo e ingrandito (nessun font esterno).
+        $small = imagecreatetruecolor(120, 20);
+        imagefill($small, 0, 0, (int) imagecolorallocate($small, 0, 0, 0));
+        imagecolortransparent($small, (int) imagecolorallocate($small, 0, 0, 0));
+        imagestring($small, 5, (int) ((120 - strlen($label) * 9) / 2), 2, $label, (int) imagecolorallocate($small, 255, 255, 255));
+        imagecopyresized($img, $small, 120, 340, 0, 0, 960, 160, 120, 20);
+        imagedestroy($small);
+        $path = tempnam(sys_get_temp_dir(), 'demo').'.jpg';
+        imagejpeg($img, $path, 85);
+        imagedestroy($img);
+
+        return new UploadedFile($path, strtolower(str_replace(' ', '-', $label)).'.jpg', 'image/jpeg', null, true);
     }
 }

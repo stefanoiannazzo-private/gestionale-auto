@@ -69,3 +69,18 @@ Al salvataggio si cercano anagrafiche simili (stessa P.IVA, codice fiscale, emai
 
 ## D-020 — Controllo P.IVA
 P.IVA italiana: 11 cifre con verifica della cifra di controllo. P.IVA estera: ammessa con prefisso paese di due lettere, senza verifica (nessun servizio esterno VIES usato). Codice fiscale: solo controllo del formato.
+
+## D-021 — Catalogo marche/modelli per tenant
+Marche e modelli appartengono al tenant (nessuna riga globale): niente eccezioni allo scope fail-closed. Alla creazione del tenant si caricano le marche di uso comune (`config/vehicles.php`); modelli e nuove marche si aggiungono digitandoli, con confronto che ignora maiuscole e spazi. Un catalogo esterno ufficiale potrà sostituirlo se arriverà con le specifiche dei portali.
+
+## D-022 — Identificativi del veicolo
+Targa e telaio si conservano come inseriti (in maiuscolo) e in forma normalizzata (solo lettere e cifre). Il telaio è unico nel tenant e un doppione blocca il salvataggio con collegamento alla scheda esistente; la targa genera solo un avviso con conferma, perché non è un'identità immutabile. Nessun obbligo di 17 caratteri (veicoli storici).
+
+## D-023 — Pubblicabilità separata dal salvataggio
+Qualunque scheda con tipo e marca si salva, in bozza. «Pronta» richiede: titolo, modello, anno, km, alimentazione, prezzo di pubblicazione, descrizione pubblica, almeno una foto con copertina. Una scheda pronta che perde un requisito torna automaticamente in bozza. «Pronta» non pubblica nulla: la pubblicazione è della Fase 8, che aggiungerà i requisiti di ciascun canale.
+
+## D-024 — Dati d'acquisto riservati
+Prezzo, data e documenti d'acquisto sono visibili e modificabili solo con `economics.view` (amministratori; operatori solo se concesso). Il registro attività annota i nomi dei campi cambiati, mai i valori.
+
+## D-025 — Foto private finché non pubblicate
+Originale e varianti stanno sul disco privato; il gestionale le serve tramite controller autorizzato. Le varianti WebP sono ricodificate (EXIF e posizione GPS rimossi, orientamento applicato). Il sito (Fase 9) esporrà solo le varianti dei veicoli pubblicati.

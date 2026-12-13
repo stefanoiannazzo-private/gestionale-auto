@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Vehicles\MakeCatalog;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,7 @@ class TenantProvisioner
         private readonly TenantContext $context,
         private readonly InvitationService $invitations,
         private readonly AuditLogger $audit,
+        private readonly MakeCatalog $catalog,
     ) {}
 
     /**
@@ -54,6 +56,7 @@ class TenantProvisioner
                 $user->role = UserRole::Admin;
                 $user->status = UserStatus::Invited;
                 $user->save();
+                $this->catalog->seedDefaults();
 
                 return $user;
             });

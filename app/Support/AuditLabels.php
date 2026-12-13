@@ -33,6 +33,21 @@ final class AuditLabels
         'supplier.updated' => 'Fornitore modificato',
         'supplier.archived' => 'Fornitore archiviato',
         'supplier.restored' => 'Fornitore ripristinato',
+        'vehicle.created' => 'Veicolo registrato',
+        'vehicle.updated' => 'Veicolo modificato',
+        'vehicle.status_changed' => 'Stato commerciale cambiato',
+        'vehicle.marked_ready' => 'Scheda segnata come pronta',
+        'vehicle.marked_draft' => 'Scheda riportata in bozza',
+        'vehicle.archived' => 'Scheda veicolo archiviata',
+        'vehicle.restored' => 'Scheda veicolo ripristinata',
+        'vehicle.cycle_created' => 'Nuovo ingresso in stock',
+        'photo.uploaded' => 'Foto caricata',
+        'photo.deleted' => 'Foto eliminata',
+        'photo.cover_set' => 'Copertina cambiata',
+        'photos.reordered' => 'Foto riordinate',
+        'document.uploaded' => 'Documento caricato',
+        'document.downloaded' => 'Documento scaricato',
+        'document.deleted' => 'Documento eliminato',
     ];
 
     public static function label(string $action): string

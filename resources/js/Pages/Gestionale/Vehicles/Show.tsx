@@ -1,0 +1,653 @@
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { Button, Card, EmptyState, Field, StatusBadge, cx, formatDate, formatDateTime, formatNumber } from '../../../Components/ui';
+import GestionaleLayout from '../../../Layouts/GestionaleLayout';
+import type { SharedProps } from '../../../types';
+
+type Photo = { id: number; is_cover: boolean; thumb: string; medium: string; large: string; width: number; height: number; original_name: string | null };
+type Doc = { id: number; category_label: string; description: string | null; original_name: string; size: number; uploaded_by: string | null; created_at: string; url: string };
+type Missing = { required: Array<{ key: string; label: string }>; recommended: Array<{ key: string; label: string }> };
+type Cycle = { id: number; current: boolean; commercial_label: string; purchase_date: string | null; created_at: string };
+type Vehicle = {
+    id: number;
+    title: string;
+    type: string;
+    type_label: string;
+    make: string | null;
+    model: string | null;
+    version: string | null;
+    plate: string | null;
+    vin: string | null;
+    color: string | null;
+    fuel_label: string | null;
+    gearbox_label: string | null;
+    body_label: string | null;
+    displacement_cc: number | null;
+    registration_year: number | null;
+    registration_month: number | null;
+    power_kw: number | null;
+    power_cv: number | null;
+    doors: number | null;
+    seats: number | null;
+    emission_class: string | null;
+    features: string[];
+    mileage_km: number | null;
+    public_description: string | null;
+    base_price: string | null;
+    purchase_price: string | null;
+    purchase_date: string | null;
+    internal_notes: string | null;
+    commercial_status: string;
+    commercial_label: string;
+    editorial_status: string;
+    editorial_label: string;
+    is_open: boolean;
+};
+type Limits = { photo_max_mb: number; photo_max_count: number; photo_formats: string; photo_min_side: number; document_max_mb: number; document_formats: string };
+type Props = {
+    vehicle: Vehicle;
+    missing: Missing;
+    photos: Photo[];
+    documents: Doc[] | null;
+    cycles: Cycle[];
+    canEconomics: boolean;
+    canNewCycle: boolean;
+    limits: Limits;
+    commercialOptions: Array<{ value: string; label: string }>;
+};
+
+type Tab = 'riepilogo' | 'acquisto' | 'dati' | 'foto' | 'documenti' | 'costi' | 'vendita' | 'canali';
+
+function Info({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div>
+            <dt className="text-xs text-neutral-500">{label}</dt>
+            <dd className="mt-0.5 text-sm">{children === null || children === undefined || children === '' ? '—' : children}</dd>
+        </div>
+    );
+}
+
+function NotYet({ phase, children }: { phase: number; children: ReactNode }) {
+    return (
+        <div className="rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-4 py-6 text-sm text-neutral-700">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Disponibile con la Fase {phase}</p>
+            {children}
+        </div>
+    );
+}
+
+const formatSize = (b: number) => (b >= 1048576 ? `${(b / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+function xsrf(): string {
+    const m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+}
+
+export default function Show(props: Props) {
+    const { vehicle: v, missing, photos, documents, cycles, canEconomics, canNewCycle, limits, commercialOptions } = props;
+    const { gestionalePath } = usePage<SharedProps>().props;
+    const base = `${gestionalePath}/veicoli/${v.id}`;
+    const initialTab = (typeof window !== 'undefined' && (window.location.hash.slice(1) as Tab)) || 'riepilogo';
+    const [tab, setTab] = useState<Tab>(initialTab);
+    const archived = v.editorial_status === 'archived';
+
+    const tabs: Array<{ id: Tab; label: string; phase?: number; hidden?: boolean; count?: number }> = [
+        { id: 'riepilogo', label: 'Riepilogo' },
+        { id: 'acquisto', label: 'Acquisto', hidden: !canEconomics },
+        { id: 'dati', label: 'Dati tecnici' },
+        { id: 'foto', label: 'Foto', count: photos.length },
+        { id: 'documenti', label: 'Documenti', hidden: !canEconomics, count: documents?.length },
+        { id: 'costi', label: 'Costi e lavori', phase: 5 },
+        { id: 'vendita', label: 'Vendita e pratiche', phase: 6 },
+        { id: 'canali', label: 'Canali', phase: 8 },
+    ];
+
+    function select(t: Tab) {
+        setTab(t);
+        window.history.replaceState(window.history.state, '', `#${t}`);
+    }
+
+    const post = (path: string, data: Record<string, string> = {}) => router.post(`${base}/${path}`, data, { preserveScroll: true });
+
+    return (
+        <GestionaleLayout
+            title={v.title}
+            actions={
+                <div className="flex flex-wrap gap-2">
+                    <Link href={`${base}/modifica`} className="rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
+                        Modifica
+                    </Link>
+                    {archived ? (
+                        <Button variant="secondary" onClick={() => post('ripristina')}>
+                            Ripristina
+                        </Button>
+                    ) : (
+                        <Button variant="secondary" onClick={() => post('archivia')}>
+                            Archivia
+                        </Button>
+                    )}
+                </div>
+            }
+        >
+            <Head title={v.title} />
+
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+                <StatusBadge status={v.commercial_status} label={v.commercial_label} />
+                <StatusBadge status={v.editorial_status} label={`Scheda: ${v.editorial_label.toLowerCase()}`} />
+                <span className="text-neutral-600">
+                    {v.type_label}
+                    {v.plate ? ` · ${v.plate}` : ''}
+                </span>
+            </div>
+
+            <div role="tablist" aria-label="Sezioni della scheda" className="mb-5 flex gap-1 overflow-x-auto border-b border-neutral-200">
+                {tabs
+                    .filter((t) => !t.hidden)
+                    .map((t) => (
+                        <button
+                            key={t.id}
+                            role="tab"
+                            type="button"
+                            aria-selected={tab === t.id}
+                            onClick={() => select(t.id)}
+                            className={cx(
+                                '-mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap',
+                                tab === t.id ? 'border-brand-700 font-semibold text-brand-800' : 'border-transparent text-neutral-600 hover:text-neutral-900',
+                                t.phase !== undefined && tab !== t.id && 'text-neutral-400',
+                            )}
+                        >
+                            {t.label}
+                            {t.count !== undefined && t.count > 0 && <span className="ml-1 text-xs text-neutral-500">({t.count})</span>}
+                            {t.phase && <span className="ml-1 text-[10px] uppercase">F{t.phase}</span>}
+                        </button>
+                    ))}
+            </div>
+
+            <div role="tabpanel">
+                {tab === 'riepilogo' && <Summary {...props} onTab={select} post={post} />}
+                {tab === 'acquisto' && canEconomics && (
+                    <Card title="Acquisto">
+                        <dl className="grid gap-4 sm:grid-cols-3">
+                            <Info label="Data di acquisto">{v.purchase_date ? formatDate(v.purchase_date) : null}</Info>
+                            <Info label="Prezzo di acquisto">{v.purchase_price ? `${v.purchase_price} (nessuna IVA aggiunta)` : null}</Info>
+                            <Info label="Chilometri all'ingresso">{v.mileage_km !== null ? `${formatNumber(v.mileage_km)} km` : null}</Info>
+                        </dl>
+                        <p className="mt-4 text-sm text-neutral-600">
+                            Documento di acquisto: lo trovi nella sezione{' '}
+                            <button type="button" className="font-medium text-brand-800 underline" onClick={() => select('documenti')}>
+                                Documenti
+                            </button>
+                            . L'importazione automatica dal documento arriva con la Fase 7.
+                        </p>
+                        {cycles.length > 1 && (
+                            <div className="mt-5">
+                                <p className="mb-2 text-sm font-semibold">Ingressi in stock di questo veicolo</p>
+                                <ul className="space-y-1 text-sm">
+                                    {cycles.map((c) => (
+                                        <li key={c.id}>
+                                            {c.current ? (
+                                                <span className="font-medium">Questo ingresso</span>
+                                            ) : (
+                                                <Link href={`${gestionalePath}/veicoli/${c.id}`} className="text-brand-800 underline">
+                                                    Ingresso del {formatDate(c.created_at)}
+                                                </Link>
+                                            )}{' '}
+                                            · {c.commercial_label}
+                                            {c.purchase_date && ` · acquistato il ${formatDate(c.purchase_date)}`}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                        {canNewCycle && (
+                            <div className="mt-5">
+                                <Button variant="secondary" onClick={() => post('nuovo-ingresso')}>
+                                    Registra un nuovo ingresso in stock (riacquisto)
+                                </Button>
+                            </div>
+                        )}
+                    </Card>
+                )}
+                {tab === 'dati' && <Technical v={v} />}
+                {tab === 'foto' && <Gallery base={base} photos={photos} limits={limits} />}
+                {tab === 'documenti' && documents && <Documents base={base} documents={documents} limits={limits} />}
+                {tab === 'costi' && (
+                    <Card title="Costi e lavori">
+                        <NotYet phase={5}>Qui compariranno le lavorazioni affidate ai fornitori, le spese di voltura e trasporto e il riepilogo economico di questo ingresso in stock.</NotYet>
+                    </Card>
+                )}
+                {tab === 'vendita' && (
+                    <Card title="Vendita e pratiche">
+                        <NotYet phase={6}>
+                            Qui comparirà la pratica di vendita con cliente, data e prezzo definitivo e i suoi documenti. Lo stato «venduta» si imposta solo confermando la pratica, non da questa
+                            scheda.
+                        </NotYet>
+                    </Card>
+                )}
+                {tab === 'canali' && (
+                    <Card title="Canali di pubblicazione">
+                        <NotYet phase={8}>
+                            Qui si sceglieranno i canali (sito, e in seguito i portali) e i prezzi per canale. Oggi nessun veicolo viene pubblicato: «pronta» indica solo che la scheda ha i dati
+                            obbligatori.
+                        </NotYet>
+                    </Card>
+                )}
+            </div>
+        </GestionaleLayout>
+    );
+}
+
+function Summary({ vehicle: v, missing, photos, commercialOptions, onTab, post }: Props & { onTab: (t: Tab) => void; post: (path: string, data?: Record<string, string>) => void }) {
+    const cover = photos.find((p) => p.is_cover);
+    const archived = v.editorial_status === 'archived';
+    return (
+        <div className="grid gap-6 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+                <Card>
+                    <div className="grid gap-5 sm:grid-cols-5">
+                        <div className="sm:col-span-2">
+                            {cover ? (
+                                <button type="button" onClick={() => onTab('foto')} className="block w-full overflow-hidden rounded-md bg-neutral-100">
+                                    <img src={cover.medium} alt="Copertina" className="aspect-[4/3] w-full object-cover" />
+                                </button>
+                            ) : (
+                                <button type="button" onClick={() => onTab('foto')} className="flex aspect-[4/3] w-full items-center justify-center rounded-md border border-dashed border-neutral-300 text-sm text-neutral-600">
+                                    Aggiungi le foto
+                                </button>
+                            )}
+                        </div>
+                        <dl className="grid grid-cols-2 gap-4 sm:col-span-3">
+                            <Info label="Prezzo di pubblicazione">{v.base_price}</Info>
+                            <Info label="Chilometri">{v.mileage_km !== null ? `${formatNumber(v.mileage_km)} km` : null}</Info>
+                            <Info label="Immatricolazione">{v.registration_year ? `${v.registration_month ? String(v.registration_month).padStart(2, '0') + '/' : ''}${v.registration_year}` : null}</Info>
+                            <Info label="Alimentazione">{v.fuel_label}</Info>
+                            <Info label="Cambio">{v.gearbox_label}</Info>
+                            <Info label="Potenza">{v.power_kw ? `${v.power_kw} kW (${v.power_cv} CV)` : null}</Info>
+                        </dl>
+                    </div>
+                </Card>
+                <Card title="Descrizione pubblica">
+                    {v.public_description ? <p className="text-sm whitespace-pre-line">{v.public_description}</p> : <p className="text-sm text-neutral-500">Non ancora scritta.</p>}
+                    {v.features.length > 0 && (
+                        <ul className="mt-4 flex flex-wrap gap-2">
+                            {v.features.map((f) => (
+                                <li key={f} className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs">
+                                    {f}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Card>
+                {v.internal_notes && (
+                    <Card title="Note interne">
+                        <p className="text-sm whitespace-pre-line">{v.internal_notes}</p>
+                    </Card>
+                )}
+            </div>
+
+            <div className="space-y-6">
+                <Card title="Stato commerciale">
+                    {v.is_open ? (
+                        <div className="flex flex-wrap gap-2">
+                            {commercialOptions.map((o) => (
+                                <button
+                                    key={o.value}
+                                    type="button"
+                                    aria-pressed={v.commercial_status === o.value}
+                                    onClick={() => v.commercial_status !== o.value && post('stato', { status: o.value })}
+                                    className={cx(
+                                        'rounded-md border px-3 py-1.5 text-sm',
+                                        v.commercial_status === o.value ? 'border-brand-700 bg-brand-50 font-semibold text-brand-800' : 'border-neutral-300 hover:bg-neutral-50',
+                                    )}
+                                >
+                                    {o.label}
+                                </button>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm">Venduta tramite pratica di vendita.</p>
+                    )}
+                    <p className="mt-3 text-xs text-neutral-500">«Venduta» si ottiene solo confermando la pratica di vendita (Fase 6).</p>
+                </Card>
+
+                <Card title="Pronta per la pubblicazione?">
+                    {missing.required.length === 0 ? (
+                        <p className="text-sm text-green-800">Tutti i dati obbligatori ci sono.</p>
+                    ) : (
+                        <>
+                            <p className="text-sm font-medium text-amber-900">Mancano dati obbligatori:</p>
+                            <ul className="mt-2 list-inside list-disc text-sm text-amber-900">
+                                {missing.required.map((m) => (
+                                    <li key={m.key}>{m.label}</li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
+                    {missing.recommended.length > 0 && (
+                        <details className="mt-3 text-sm">
+                            <summary className="cursor-pointer text-neutral-700">Consigliati per annunci più completi ({missing.recommended.length})</summary>
+                            <ul className="mt-2 list-inside list-disc text-neutral-600">
+                                {missing.recommended.map((m) => (
+                                    <li key={m.key}>{m.label}</li>
+                                ))}
+                            </ul>
+                        </details>
+                    )}
+                    <div className="mt-4">
+                        {archived ? (
+                            <p className="text-sm text-neutral-600">Scheda archiviata.</p>
+                        ) : v.editorial_status === 'ready' ? (
+                            <Button variant="secondary" onClick={() => post('bozza')}>
+                                Riporta in bozza
+                            </Button>
+                        ) : (
+                            <Button onClick={() => post('pronta')} disabled={missing.required.length > 0}>
+                                Segna come pronta
+                            </Button>
+                        )}
+                    </div>
+                    <p className="mt-3 text-xs text-neutral-500">«Pronta» non pubblica nulla: i canali arrivano con la Fase 8.</p>
+                </Card>
+            </div>
+        </div>
+    );
+}
+
+function Technical({ v }: { v: Vehicle }) {
+    const isCar = v.type === 'car';
+    return (
+        <div className="space-y-6">
+            <Card title="Identificazione">
+                <dl className="grid gap-4 sm:grid-cols-3">
+                    <Info label="Tipo">{v.type_label}</Info>
+                    <Info label="Marca">{v.make}</Info>
+                    <Info label="Modello">{v.model}</Info>
+                    <Info label="Versione / allestimento">{v.version}</Info>
+                    <Info label="Targa">{v.plate}</Info>
+                    <Info label="Telaio (VIN)">{v.vin ? <span className="font-mono text-xs">{v.vin}</span> : null}</Info>
+                </dl>
+            </Card>
+            <Card title="Caratteristiche">
+                <dl className="grid gap-4 sm:grid-cols-4">
+                    <Info label="Immatricolazione">{v.registration_year ? `${v.registration_month ? String(v.registration_month).padStart(2, '0') + '/' : ''}${v.registration_year}` : null}</Info>
+                    <Info label="Chilometri">{v.mileage_km !== null ? `${formatNumber(v.mileage_km)} km` : null}</Info>
+                    <Info label="Alimentazione">{v.fuel_label}</Info>
+                    <Info label="Cambio">{v.gearbox_label}</Info>
+                    <Info label="Cilindrata">{v.displacement_cc ? `${formatNumber(v.displacement_cc)} cm³` : null}</Info>
+                    <Info label="Potenza">{v.power_kw ? `${v.power_kw} kW (${v.power_cv} CV)` : null}</Info>
+                    <Info label="Colore">{v.color}</Info>
+                    <Info label={isCar ? 'Carrozzeria' : 'Categoria'}>{v.body_label}</Info>
+                    {isCar && <Info label="Porte">{v.doors}</Info>}
+                    {isCar && <Info label="Posti">{v.seats}</Info>}
+                    <Info label="Classe emissioni">{v.emission_class}</Info>
+                </dl>
+            </Card>
+        </div>
+    );
+}
+
+type UploadState = { total: number; done: number; errors: string[] };
+
+function Gallery({ base, photos, limits }: { base: string; photos: Photo[]; limits: Limits }) {
+    const [order, setOrder] = useState<Photo[]>(photos);
+    const [dirty, setDirty] = useState(false);
+    const [dragId, setDragId] = useState<number | null>(null);
+    const [upload, setUpload] = useState<UploadState | null>(null);
+    const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+    const input = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        setOrder(photos);
+        setDirty(false);
+    }, [photos]);
+
+    function move(from: number, to: number) {
+        if (to < 0 || to >= order.length || from === to) return;
+        const next = [...order];
+        const [item] = next.splice(from, 1);
+        next.splice(to, 0, item);
+        setOrder(next);
+        setDirty(true);
+    }
+
+    function onDrop(e: DragEvent, targetId: number) {
+        e.preventDefault();
+        if (dragId === null) return;
+        move(
+            order.findIndex((p) => p.id === dragId),
+            order.findIndex((p) => p.id === targetId),
+        );
+        setDragId(null);
+    }
+
+    async function uploadFiles(files: FileList | null) {
+        if (!files || files.length === 0) return;
+        const list = Array.from(files);
+        const state: UploadState = { total: list.length, done: 0, errors: [] };
+        setUpload({ ...state });
+        for (const file of list) {
+            const body = new FormData();
+            body.append('photo', file);
+            try {
+                const res = await fetch(`${base}/foto`, {
+                    method: 'POST',
+                    body,
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': xsrf() },
+                });
+                if (!res.ok) {
+                    const json = await res.json().catch(() => null);
+                    const msg = json?.errors?.photo?.[0] ?? json?.message ?? `errore ${res.status}`;
+                    state.errors.push(`${file.name}: ${msg}`);
+                }
+            } catch {
+                state.errors.push(`${file.name}: connessione interrotta`);
+            }
+            state.done += 1;
+            setUpload({ ...state });
+        }
+        if (input.current) input.current.value = '';
+        router.reload({ only: ['photos', 'missing', 'flash'] });
+    }
+
+    return (
+        <Card title="Foto per gli annunci">
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+                <input ref={input} id="photo-input" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => uploadFiles(e.target.files)} />
+                <label htmlFor="photo-input" className="cursor-pointer rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
+                    Carica foto
+                </label>
+                <p className="text-xs text-neutral-600">
+                    {limits.photo_formats} · massimo {limits.photo_max_mb.toLocaleString('it-IT')} MB ciascuna · lato corto almeno {limits.photo_min_side} px · fino a {limits.photo_max_count}{' '}
+                    foto. I dati di posizione (EXIF) vengono rimossi dalle versioni per gli annunci.
+                </p>
+            </div>
+
+            {upload && (
+                <div className="mb-4 rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm" aria-live="polite">
+                    {upload.done < upload.total ? `Caricamento ${upload.done + 1} di ${upload.total}…` : `Caricate ${upload.total - upload.errors.length} di ${upload.total}.`}
+                    {upload.errors.length > 0 && (
+                        <ul className="mt-2 list-inside list-disc text-red-800">
+                            {upload.errors.map((e) => (
+                                <li key={e}>{e}</li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+
+            {order.length === 0 ? (
+                <EmptyState>Nessuna foto. La prima caricata diventa la copertina.</EmptyState>
+            ) : (
+                <>
+                    <p className="mb-3 text-xs text-neutral-600">Trascina le foto o usa le frecce per cambiare l'ordine, poi salva. L'ordine sarà lo stesso sui canali che lo supportano.</p>
+                    <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                        {order.map((p, i) => (
+                            <li
+                                key={p.id}
+                                draggable
+                                onDragStart={() => setDragId(p.id)}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => onDrop(e, p.id)}
+                                className={cx('overflow-hidden rounded-md border bg-white', p.is_cover ? 'border-brand-700 ring-1 ring-brand-700' : 'border-neutral-200', dragId === p.id && 'opacity-50')}
+                            >
+                                <div className="relative">
+                                    <img src={p.thumb} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full cursor-move object-cover" loading="lazy" />
+                                    <span className="absolute top-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">{i + 1}</span>
+                                    {p.is_cover && <span className="absolute top-1.5 right-1.5 rounded bg-brand-700 px-1.5 py-0.5 text-xs font-semibold text-white">Copertina</span>}
+                                </div>
+                                <div className="flex items-center justify-between gap-1 px-2 py-1.5 text-xs">
+                                    <div className="flex gap-1">
+                                        <button type="button" aria-label="Sposta prima" disabled={i === 0} onClick={() => move(i, i - 1)} className="rounded border border-neutral-300 px-1.5 disabled:opacity-40">
+                                            ←
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-label="Sposta dopo"
+                                            disabled={i === order.length - 1}
+                                            onClick={() => move(i, i + 1)}
+                                            className="rounded border border-neutral-300 px-1.5 disabled:opacity-40"
+                                        >
+                                            →
+                                        </button>
+                                    </div>
+                                    {confirmDelete === p.id ? (
+                                        <span className="flex gap-1">
+                                            <button type="button" className="font-semibold text-red-700" onClick={() => router.delete(`${base}/foto/${p.id}`, { preserveScroll: true })}>
+                                                Elimina
+                                            </button>
+                                            <button type="button" onClick={() => setConfirmDelete(null)}>
+                                                No
+                                            </button>
+                                        </span>
+                                    ) : (
+                                        <span className="flex gap-2">
+                                            {!p.is_cover && (
+                                                <button type="button" className="text-brand-800 hover:underline" onClick={() => router.post(`${base}/foto/${p.id}/copertina`, {}, { preserveScroll: true })}>
+                                                    Copertina
+                                                </button>
+                                            )}
+                                            <button type="button" className="text-neutral-600 hover:text-red-700" onClick={() => setConfirmDelete(p.id)}>
+                                                Elimina
+                                            </button>
+                                        </span>
+                                    )}
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                    {dirty && (
+                        <div className="mt-4 flex gap-3">
+                            <Button onClick={() => router.put(`${base}/foto/ordine`, { order: order.map((p) => p.id) }, { preserveScroll: true })}>Salva ordine</Button>
+                            <Button
+                                variant="secondary"
+                                onClick={() => {
+                                    setOrder(photos);
+                                    setDirty(false);
+                                }}
+                            >
+                                Annulla
+                            </Button>
+                        </div>
+                    )}
+                </>
+            )}
+        </Card>
+    );
+}
+
+function Documents({ base, documents, limits }: { base: string; documents: Doc[]; limits: Limits }) {
+    const form = useForm<{ files: File[]; description: string }>({ files: [], description: '' });
+    const errors = form.errors as Record<string, string | undefined>;
+    const fileError = errors.files ?? Object.entries(errors).find(([k]) => k.startsWith('files.'))?.[1];
+    const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+    const fileInput = useRef<HTMLInputElement>(null);
+
+    function submit(e: FormEvent) {
+        e.preventDefault();
+        form.post(`${base}/documenti`, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                if (fileInput.current) fileInput.current.value = '';
+            },
+        });
+    }
+
+    return (
+        <div className="space-y-6">
+            <Card title="Documenti di acquisto">
+                <p className="mb-4 text-sm text-neutral-600">
+                    Documenti privati: restano nel gestionale e non sono mai raggiungibili dal sito. I documenti delle vendite si caricheranno sulla pratica (Fase 6).
+                </p>
+                {documents.length === 0 ? (
+                    <EmptyState>Nessun documento di acquisto caricato.</EmptyState>
+                ) : (
+                    <ul className="divide-y divide-neutral-100">
+                        {documents.map((d) => (
+                            <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                                <div className="min-w-0">
+                                    <a href={d.url} className="font-medium text-brand-800 hover:underline">
+                                        {d.original_name}
+                                    </a>
+                                    <p className="text-xs text-neutral-600">
+                                        {[d.category_label, d.description, formatSize(d.size), d.uploaded_by, formatDateTime(d.created_at)].filter(Boolean).join(' · ')}
+                                    </p>
+                                </div>
+                                {confirmDelete === d.id ? (
+                                    <span className="flex gap-3 text-sm">
+                                        <button type="button" className="font-semibold text-red-700" onClick={() => router.delete(`${base}/documenti/${d.id}`, { preserveScroll: true })}>
+                                            Conferma eliminazione
+                                        </button>
+                                        <button type="button" onClick={() => setConfirmDelete(null)}>
+                                            Annulla
+                                        </button>
+                                    </span>
+                                ) : (
+                                    <button type="button" className="text-sm text-neutral-600 hover:text-red-700" onClick={() => setConfirmDelete(d.id)}>
+                                        Elimina
+                                    </button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Card>
+            <Card title="Carica documento di acquisto">
+                <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
+                    <div>
+                        <p className="block text-sm font-medium">File</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-3">
+                            <input
+                                ref={fileInput}
+                                id="doc-files"
+                                type="file"
+                                multiple
+                                accept="application/pdf,image/jpeg,image/png"
+                                onChange={(e) => form.setData('files', Array.from(e.target.files ?? []))}
+                                className="sr-only"
+                            />
+                            <label htmlFor="doc-files" className="cursor-pointer rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold hover:bg-neutral-100">
+                                Scegli file
+                            </label>
+                            <span className="text-sm text-neutral-700">
+                                {form.data.files.length === 0 ? 'Nessun file scelto' : form.data.files.map((f) => f.name).join(', ')}
+                            </span>
+                        </div>
+                        <p className="mt-1 text-xs text-neutral-500">
+                            {limits.document_formats} · massimo {limits.document_max_mb.toLocaleString('it-IT')} MB per file
+                        </p>
+                        {fileError && <p className="mt-1 text-sm text-red-700">{fileError}</p>}
+                    </div>
+                    <Field label="Descrizione" hint="Facoltativa, es. «Contratto di acquisto»." value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={errors.description} />
+                    <div>
+                        <Button type="submit" disabled={form.processing || form.data.files.length === 0}>
+                            Carica
+                        </Button>
+                    </div>
+                </form>
+            </Card>
+        </div>
+    );
+}

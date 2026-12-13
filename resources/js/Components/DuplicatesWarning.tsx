@@ -4,7 +4,21 @@ import { Checkbox } from './ui';
 type Duplicate = { id: number; name: string; reason: string; archived: boolean };
 
 /** Mostra i possibili doppioni segnalati dal server e chiede una conferma esplicita. */
-export default function DuplicatesWarning({ raw, baseUrl, confirmed, onConfirm }: { raw?: string; baseUrl: string; confirmed: boolean; onConfirm: (v: boolean) => void }) {
+export default function DuplicatesWarning({
+    raw,
+    baseUrl,
+    confirmed,
+    onConfirm,
+    title = 'Possibili anagrafiche già presenti',
+    confirmLabel = 'È un soggetto diverso: registra comunque',
+}: {
+    raw?: string;
+    baseUrl: string;
+    confirmed: boolean;
+    onConfirm: (v: boolean) => void;
+    title?: string;
+    confirmLabel?: string;
+}) {
     if (!raw) return null;
     let list: Duplicate[] = [];
     try {
@@ -14,7 +28,7 @@ export default function DuplicatesWarning({ raw, baseUrl, confirmed, onConfirm }
     }
     return (
         <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-            <p className="font-semibold">Possibili anagrafiche già presenti</p>
+            <p className="font-semibold">{title}</p>
             <p className="mt-1">Controlla prima di proseguire. Nulla viene unito automaticamente.</p>
             <ul className="mt-2 list-inside list-disc">
                 {list.map((d) => (
@@ -28,7 +42,7 @@ export default function DuplicatesWarning({ raw, baseUrl, confirmed, onConfirm }
                 ))}
             </ul>
             <div className="mt-3">
-                <Checkbox label="È un soggetto diverso: registra comunque" checked={confirmed} onChange={onConfirm} />
+                <Checkbox label={confirmLabel} checked={confirmed} onChange={onConfirm} />
             </div>
         </div>
     );

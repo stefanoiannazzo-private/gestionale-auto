@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Gestionale;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Customer;
+use App\Models\StockEntry;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\AuditLabels;
@@ -30,6 +31,8 @@ class AuditController extends Controller
             ->mapWithKeys(fn (Customer $c) => [$c->id => 'Cliente: '.$c->displayName()]);
         $suppliers = Supplier::query()->whereKey($logs->getCollection()->where('subject_type', 'Supplier')->pluck('subject_id'))
             ->pluck('company_name', 'id')->map(fn ($n) => 'Fornitore: '.$n);
+        $vehicles = StockEntry::query()->with(['vehicle.make', 'vehicle.model'])->whereKey($logs->getCollection()->where('subject_type', 'StockEntry')->pluck('subject_id'))->get()
+            ->mapWithKeys(fn (StockEntry $e) => [$e->id => 'Veicolo: '.$e->displayTitle()]);
 
         return Inertia::render('Gestionale/Audit/Index', [
             'logs' => $logs->through(fn (AuditLog $a) => [
@@ -45,6 +48,7 @@ class AuditController extends Controller
                     'User' => $names[$a->subject_id] ?? null,
                     'Customer' => $customers[$a->subject_id] ?? null,
                     'Supplier' => $suppliers[$a->subject_id] ?? null,
+                    'StockEntry' => $vehicles[$a->subject_id] ?? null,
                     default => null,
                 },
                 'ip' => $a->ip_address,

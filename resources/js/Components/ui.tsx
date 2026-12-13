@@ -111,6 +111,12 @@ const statusStyles: Record<string, string> = {
     invited: 'bg-amber-100 text-amber-800',
     suspended: 'bg-red-100 text-red-800',
     disabled: 'bg-neutral-200 text-neutral-700',
+    for_sale: 'bg-green-100 text-green-800',
+    negotiating: 'bg-amber-100 text-amber-800',
+    sold: 'bg-neutral-200 text-neutral-700',
+    draft: 'bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-300',
+    ready: 'bg-sky-100 text-sky-800',
+    archived: 'bg-neutral-200 text-neutral-600',
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
@@ -192,5 +198,9 @@ export function Pagination({ meta }: { meta: { current_page: number; last_page: 
         </nav>
     );
 }
+
+export const formatDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('it-IT') : '—');
+
+export const formatNumber = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString('it-IT'));
 
 export const formatDateTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—');

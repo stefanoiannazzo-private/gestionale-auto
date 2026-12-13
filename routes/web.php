@@ -102,6 +102,39 @@ Route::middleware(['tenant.host', 'noindex'])
                 Route::post('fornitori/{supplier}/ripristina', [Gestionale\SupplierController::class, 'restore'])->whereNumber('supplier')->name('suppliers.restore');
             });
 
+            Route::middleware('can:vehicles.manage')->prefix('veicoli')->name('vehicles.')->group(function () {
+                Route::get('/', [Gestionale\VehicleController::class, 'index'])->name('index');
+                Route::get('nuovo', [Gestionale\VehicleController::class, 'create'])->name('create');
+                Route::post('/', [Gestionale\VehicleController::class, 'store'])->name('store');
+
+                Route::whereNumber(['stockEntry', 'photo', 'document'])->scopeBindings()->group(function () {
+                    Route::get('{stockEntry}', [Gestionale\VehicleController::class, 'show'])->name('show');
+                    Route::get('{stockEntry}/modifica', [Gestionale\VehicleController::class, 'edit'])->name('edit');
+                    Route::put('{stockEntry}', [Gestionale\VehicleController::class, 'update'])->name('update');
+                    Route::post('{stockEntry}/stato', [Gestionale\VehicleController::class, 'updateStatus'])->name('status');
+                    Route::post('{stockEntry}/pronta', [Gestionale\VehicleController::class, 'markReady'])->name('ready');
+                    Route::post('{stockEntry}/bozza', [Gestionale\VehicleController::class, 'markDraft'])->name('draft');
+                    Route::post('{stockEntry}/archivia', [Gestionale\VehicleController::class, 'archive'])->name('archive');
+                    Route::post('{stockEntry}/ripristina', [Gestionale\VehicleController::class, 'restore'])->name('restore');
+                    Route::post('{stockEntry}/nuovo-ingresso', [Gestionale\VehicleController::class, 'newCycle'])->name('cycle');
+
+                    Route::post('{stockEntry}/foto', [Gestionale\VehiclePhotoController::class, 'store'])
+                        ->middleware('throttle:120,1')->name('photos.store');
+                    Route::put('{stockEntry}/foto/ordine', [Gestionale\VehiclePhotoController::class, 'reorder'])->name('photos.reorder');
+                    Route::post('{stockEntry}/foto/{photo}/copertina', [Gestionale\VehiclePhotoController::class, 'cover'])->name('photos.cover');
+                    Route::delete('{stockEntry}/foto/{photo}', [Gestionale\VehiclePhotoController::class, 'destroy'])->name('photos.destroy');
+                    Route::get('{stockEntry}/foto/{photo}/{variant}', [Gestionale\VehiclePhotoController::class, 'show'])
+                        ->whereIn('variant', ['thumb', 'medium', 'large'])->name('photos.show');
+
+                    // Documenti d'acquisto: contengono dati economici.
+                    Route::middleware('can:economics.view')->group(function () {
+                        Route::post('{stockEntry}/documenti', [Gestionale\VehicleDocumentController::class, 'store'])->name('documents.store');
+                        Route::get('{stockEntry}/documenti/{document}', [Gestionale\VehicleDocumentController::class, 'show'])->name('documents.show');
+                        Route::delete('{stockEntry}/documenti/{document}', [Gestionale\VehicleDocumentController::class, 'destroy'])->name('documents.destroy');
+                    });
+                });
+            });
+
             Route::get('attivita', Gestionale\AuditController::class)->middleware('can:audit.view')->name('audit');
 
             Route::middleware('can:settings.manage')->group(function () {
