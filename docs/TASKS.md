@@ -117,16 +117,26 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 | ID | Task | Dip. | Stato | Note |
 |---|---|---|---|---|
 | F13.1 | Dashboard | F5, F6, F8, F9 | done | blocchi per permesso, dati economici solo con `economics.view` (D-043) |
-| F13.2 | Test critici (isolamento, documenti, concorrenza, costi, pubblicazione, esposizione) | tutte | todo | base già presente per l'isolamento |
-| F13.3 | Scenari reali desktop/mobile | F9 | todo | |
-| F13.4 | Configurazione produzione, worker, scheduler, segreti, HTTPS, backup e ripristino | — | blocked | **mancano hosting e dominio** |
-| F13.5 | README installazione, guide, variabili, attivazione portali, materiali mancanti | — | todo | README di sviluppo già presente |
-| F13.6 | Versione revisionabile, rilascio e rollback | F13.4 | blocked | deploy solo con autorizzazione e accessi |
+| F13.2 | Test critici (isolamento, documenti, concorrenza, costi, pubblicazione, esposizione) | tutte | done | checklist sotto, 174 test |
+| F13.3 | Scenari reali desktop/mobile | F9 | done | schermate Chrome di ogni fase con dati fittizi; da ripetere sul dominio reale |
+| F13.4 | Configurazione produzione, worker, scheduler, segreti, HTTPS, backup e ripristino | — | blocked | predisposta in `deploy/` e `MESSA_ONLINE.md`, backup e prova di ripristino verificati in locale; **mancano hosting e dominio** |
+| F13.5 | README installazione, guide, variabili, attivazione portali, materiali mancanti | — | done | `MESSA_ONLINE.md`, `GUIDA_UTENTE.md`, `INTEGRATIONS.md`, `PROJECT_BRIEF.md` |
+| F13.6 | Versione revisionabile, rilascio e rollback | F13.4 | blocked | `deploy/release.sh` (rilascio a cartelle, rollback); deploy solo con autorizzazione e accessi |
 
 ## Checklist scenari di collaudo (spec §7)
 
 | # | Scenario | Stato | Test |
 |---|---|---|---|
-| 1 | Tenant A/B: nessun accesso incrociato (HTTP, pubblico, job) | parziale: utenti, host, sessioni, storage, cache, job | `Tenancy/*` |
+| 1 | Tenant A/B: nessun accesso incrociato (HTTP, pubblico, job) | done | `Tenancy/*`, `Acceptance/SpecScenariosTest::scenario_1` (26 URL con ID di A da B), isolamento in ogni test di modulo |
 | 2 | Operatore non diventa superadmin né cambia tenant | done | `UserManagementTest` |
-| 3–13 | Clienti, veicoli, costi, fornitori, pubblicazioni, vendita, concorrenza, import, sito, riservatezza, ripresa outbox | todo | fasi 3–13 |
+| 3 | Un cliente compra dieci veicoli, file distinti per pratica | done | `SaleTest::a_customer_with_ten_purchases…`, `the_same_document_record_appears…` |
+| 4 | Auto e moto incomplete salvate; i requisiti bloccano solo la pubblicazione | done | `VehicleTest` (bozza incompleta, moto, requisiti), `PublicationTest::requirements…` |
+| 5 | Economia 10.000 + 610 + 200 + 300 = 11.110; vendita 13.000 → 1.890 | done | `SpecScenariosTest::scenario_5` |
+| 6 | Fornitore: lavori su due mezzi, ritardo | done | `CostTest::supplier_page…`, `overdue…` |
+| 7 | Base 12.900, specifico 13.200; base → 12.500 | done | `SpecScenariosTest::scenario_7_and_11`, `PublicationTest::inherited_price…` |
+| 8 | Vendita: venduto, sito non disponibile, ritiri accodati; portale indisponibile non annulla la vendita | done | `SpecScenariosTest::scenario_8`, `PublicationTest::confirmed_sale…` |
+| 9 | Due conferme contemporanee → una vendita; job vecchio non ripubblica | done | `SaleTest::double_confirmation…`, `PublicationTest::an_old_publish_job…` |
+| 10 | Import senza anno/km, ripresa senza doppioni | done | `DocumentImportTest` |
+| 11 | Home reale, cambio prezzo non riporta in cima, filtri fissi su desktop e accessibili su mobile | done | `SpecScenariosTest::scenario_7_and_11`, `SiteTest`; filtri verificati con Chrome (pannello fermo a 96 px durante lo scroll, schermate Fase 9) |
+| 12 | Riservatezza di HTML, JSON, sitemap, file pubblici | done | `SiteTest::public_pages_never_expose…`, `SpecScenariosTest::scenario_12`, `DashboardTest::operator_never_receives_economics` |
+| 13 | Arresto dopo conferma e prima del job: ripresa dall'outbox | done | `SpecScenariosTest::scenario_13`, `SaleTest::outbox_events…` |

@@ -61,11 +61,12 @@ Fatturazione SaaS, firma digitale, pagamenti, fatturazione elettronica, contratt
 
 | Materiale | Blocca | Stato |
 |---|---|---|
-| Logo originale «Davide Gallo Garage / CarSolution» | F9.1 (identità visiva), branding gestionale | non ricevuto |
+| Logo originale «Davide Gallo Garage / CarSolution» | identità visiva del sito | non ricevuto (si carica da Impostazioni) |
 | Campione del documento di acquisto | F7.4 | non ricevuto (atteso) |
 | Dominio reale, hosting, accessi | F13.4, F13.6 | non ricevuti |
 | Dati del rivenditore (contatti, sede, orari, testi) | F9.5 | non ricevuti |
 | Specifiche e abilitazioni portali | F10–F12 | da richiedere (vedi `docs/INTEGRATIONS.md`) |
 | Fornitore email (SMTP) | invio automatico inviti/notifiche (F2.2, F9.4) | non scelto; in locale `MAIL_MAILER=log` |
 | Provider OCR/AI (facoltativo) | F7.2 adattatore esterno | non scelto, nessun invio esterno |
-| Testi privacy/cookie | F9 pagine legali | non ricevuti |
+| Testi privacy/cookie | F9 pagine legali | non ricevuti (si incollano da Impostazioni) |
+| Destinazione dei backup fuori dal server | F13.4 | da scegliere (può avere un costo) |
