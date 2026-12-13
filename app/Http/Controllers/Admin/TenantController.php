@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Platform\InvitationService;
 use App\Services\Platform\TenantProvisioner;
+use App\Support\AuditLabels;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,8 +97,12 @@ class TenantController extends Controller
             ->get(['id', 'action', 'actor_type', 'created_at', 'metadata'])
             ->map(fn (AuditLog $a) => [
                 'id' => $a->id,
-                'action' => $a->action,
-                'actor_type' => $a->actor_type,
+                'action' => AuditLabels::label($a->action),
+                'actor_type' => match ($a->actor_type) {
+                    'user' => 'utente del tenant',
+                    'platform_admin' => 'superadmin',
+                    default => 'sistema',
+                },
                 'created_at' => $a->created_at?->toIso8601String(),
             ]);
 
@@ -151,7 +156,7 @@ class TenantController extends Controller
         $target = $context->run($tenant, fn () => User::query()->where('role', 'admin')->findOrFail($user));
 
         if ($target->isActive()) {
-            return back()->with('error', 'L\'utente ha già attivato l\'accesso. Il recupero password arriva con la Fase 2.');
+            return back()->with('error', 'L\'utente ha già attivato l\'accesso: per una password dimenticata può usare «Password dimenticata» nella pagina di accesso.');
         }
 
         $url = $invitations->issue($tenant, $target, $request->user('platform')->getKey());

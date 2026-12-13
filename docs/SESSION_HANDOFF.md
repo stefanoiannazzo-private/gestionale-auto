@@ -1,16 +1,18 @@
 # Ripresa sessione
 
-Ultimo aggiornamento: 13/12/2026, fine Fasi 0 e 1.
+Ultimo aggiornamento: 13/12/2026, fine Fase 2 (in attesa del via del committente sulle schermate).
 
 ## Stato reale
 - Fase 0 completata: `PROJECT_BRIEF.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TASKS.md`, `INTEGRATIONS.md`.
 - Fase 1 completata e verificata: 42 test PHPUnit su MySQL 8 passano; `tsc` e `npm run build` senza errori; Pint applicato. Avvio locale verificato con `php artisan serve` (host centrale, tenant, host sconosciuto → 404) e screenshot delle pagine di accesso.
-- Non verificato visivamente: le pagine superadmin dopo il login (coperte da test Inertia sulle props, non da screenshot).
+- Fase 2 completata: gestione utenti (invito, modifica, disattivazione/riattivazione, link di accesso), recupero password in autonomia, cambio password, permessi con gate, registro attività, impostazioni del rivenditore, layout con menu laterale e drawer mobile, pagine di errore e messaggi di validazione in italiano. 62 test passano.
+- Schermate desktop/mobile verificate con Chrome headless (anche superadmin dopo il login).
+- Non verificato: invio email reale (nessun SMTP configurato); verificato solo con `Mail::fake`.
 
 ## Come riprendere
 1. Leggere la specifica completa e i file in `docs/`.
 2. `composer install && npm install`, configurare `.env` (vedi README), `php artisan migrate`, `php artisan test`.
-3. Prossimo task utile: **F2.1 / F2.2** (layout gestionale con navigazione, gestione utenti del tenant con inviti riusando `InvitationService`).
+3. Prossimo task utile: **F3.1** (anagrafica clienti), dopo il via del committente sulle schermate della Fase 2.
 
 ## Punti di attenzione
 - Ogni nuova tabella di tenant: `tenant_id`, `UNIQUE(tenant_id, id)`, FK composite, modello con `BelongsToTenant`, test di isolamento.

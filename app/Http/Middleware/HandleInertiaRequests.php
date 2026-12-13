@@ -35,6 +35,8 @@ class HandleInertiaRequests extends Middleware
                 'kind' => 'tenant',
                 'role' => $user->role->value,
                 'role_label' => $user->role->label(),
+                // Solo per mostrare/nascondere elementi: ogni azione è comunque autorizzata sul server.
+                'can' => array_map(fn ($p) => $p->value, $user->effectivePermissions()),
             ];
         }
 
@@ -49,6 +51,7 @@ class HandleInertiaRequests extends Middleware
                 'status' => fn () => $request->session()->get('status'),
                 'error' => fn () => $request->session()->get('error'),
                 'invitation_url' => fn () => $request->session()->get('invitation_url'),
+                'access_link' => fn () => $request->session()->get('access_link'),
             ],
         ];
     }

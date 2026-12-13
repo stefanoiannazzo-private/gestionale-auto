@@ -51,3 +51,12 @@ Header `X-Robots-Tag: noindex, nofollow` e meta robots. Il sito pubblico avrà S
 
 ## D-014 — Laravel Boost non installato
 Lo scheletro Laravel 13 propone in `AGENTS.md` l'installazione di Laravel Boost. Non è necessario al progetto e non è stato installato; `AGENTS.md` è stato sostituito con le istruzioni del progetto. Reversibile.
+
+## D-015 — Permessi: ruoli predefiniti + catalogo chiuso di permessi aggiuntivi
+Ruoli `admin` (tutti i permessi del tenant) e `operator` (operatività: clienti, fornitori, veicoli, costi, vendite, pubblicazioni, importazioni). A un operatore l'admin può concedere solo `audit.view` ed `economics.view`; `users.manage` e `settings.manage` restano agli admin. I permessi sono verificati sul server con un gate per permesso (`can:users.manage` ecc.); il menu li usa solo per la visibilità. Valori estranei nel database vengono ignorati. Nessun editor visuale di policy (non richiesto). Reversibile: il catalogo è un enum.
+
+## D-016 — Link di accesso senza SMTP
+Inviti e reset avviati dall'admin: con un mailer reale il link parte via email e non viene mostrato; con `MAIL_MAILER=log` o in caso di errore d'invio il link viene mostrato una volta all'admin, che lo consegna a mano. Il recupero in autonomia («Password dimenticata») risponde sempre con lo stesso messaggio (nessuna enumerazione degli utenti), vale 2 ore ed è limitato a 3 richieste ogni 15 minuti per email. I link non vengono mai scritti nei log applicativi (con il mailer `log` di sviluppo l'email intera finisce nel log locale, come previsto da Laravel).
+
+## D-017 — Utenti mai eliminati
+Gli utenti si disattivano (sessioni chiuse, link revocati), non si cancellano: l'audit e, dalle fasi successive, lo storico operativo restano attribuibili. Deve restare sempre almeno un amministratore attivo; nessuno può disattivarsi o cambiarsi ruolo/permessi. Le modifiche agli admin bloccano le righe admin del tenant (`SELECT … FOR UPDATE`) per evitare che due richieste concorrenti rimuovano entrambi gli ultimi admin.

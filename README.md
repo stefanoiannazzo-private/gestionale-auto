@@ -2,7 +2,7 @@
 
 Gestionale multi-tenant con sito pubblico per rivenditori italiani di auto e moto. Sviluppo COMETOWEB; primo tenant Davide Gallo Garage / CarSolution.
 
-**Stato:** Fasi 0 e 1 completate (fondazioni SaaS: tenant, domini, superadmin, isolamento). I moduli operativi arrivano nelle fasi successive: vedi [`docs/TASKS.md`](docs/TASKS.md).
+**Stato:** Fasi 0, 1 e 2 completate (fondazioni SaaS, superadmin, isolamento, utenti e permessi del rivenditore). I moduli operativi arrivano nelle fasi successive: vedi [`docs/TASKS.md`](docs/TASKS.md).
 
 | Documento | Contenuto |
 |---|---|
@@ -73,7 +73,9 @@ php artisan platform:create-superadmin ops@esempio.it --generate               #
 1. Entra come superadmin, crea un tenant con sottodominio `prova.localhost`: viene mostrato una sola volta il link di attivazione del primo admin.
 2. Attiva il tenant, apri il link, scegli la password: entri nel gestionale di `prova.localhost`.
 3. Prova le stesse credenziali su `alfa.localhost/gestionale`: vengono rifiutate.
-4. Sospendi il tenant dal superadmin: la sessione aperta viene chiusa e il sito risponde «temporaneamente non disponibile».
+4. Nel gestionale di Alfa, come admin: Utenti → Invita utente (operatore, con o senza «dati economici»); senza SMTP il link di attivazione viene mostrato a schermo.
+5. Entra come operatore: il menu non mostra Utenti/Impostazioni e gli indirizzi diretti rispondono 403.
+6. Sospendi il tenant dal superadmin: la sessione aperta viene chiusa e il sito risponde «temporaneamente non disponibile».
 
 ## Variabili d'ambiente della piattaforma
 

@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Support;
+
+/** Etichette leggibili degli eventi di audit, condivise da gestionale e superadmin. */
+final class AuditLabels
+{
+    private const LABELS = [
+        'tenant.created' => 'Tenant creato',
+        'tenant.activated' => 'Tenant attivato',
+        'tenant.suspended' => 'Tenant sospeso',
+        'tenant.domain_added' => 'Dominio aggiunto',
+        'tenant.domain_verified' => 'Dominio verificato',
+        'tenant.domain_primary' => 'Dominio principale cambiato',
+        'tenant.domain_removed' => 'Dominio rimosso',
+        'tenant.admin_invitation_reissued' => 'Nuovo link di attivazione (superadmin)',
+        'tenant.settings_updated' => 'Impostazioni aggiornate',
+        'user.login' => 'Accesso',
+        'user.invited' => 'Utente invitato',
+        'user.invitation_accepted' => 'Account attivato',
+        'user.updated' => 'Utente modificato',
+        'user.disabled' => 'Utente disattivato',
+        'user.enabled' => 'Utente riattivato',
+        'user.access_link_issued' => 'Link di accesso emesso',
+        'user.password_reset' => 'Password reimpostata',
+        'user.password_changed' => 'Password cambiata',
+        'user.password_reset_requested' => 'Recupero password richiesto',
+    ];
+
+    public static function label(string $action): string
+    {
+        return self::LABELS[$action] ?? $action;
+    }
+}

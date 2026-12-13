@@ -173,7 +173,7 @@ export default function Show({ tenant, domains, admins, audit, domainTypes, gest
                     <ul className="space-y-1 text-sm">
                         {audit.map((a) => (
                             <li key={a.id}>
-                                <span className="text-neutral-500">{fmt(a.created_at)}</span> · <span className="font-mono text-xs">{a.action}</span> ·{' '}
+                                <span className="text-neutral-500">{fmt(a.created_at)}</span> · <span>{a.action}</span> ·{' '}
                                 {a.actor_type}
                             </li>
                         ))}

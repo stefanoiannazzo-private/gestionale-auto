@@ -26,10 +26,10 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato | Note |
 |---|---|---|---|---|
-| F2.1 | Layout responsive, navigazione, liste/dettagli, componenti form | F1 | todo | base in `resources/js/Components/ui.tsx` |
-| F2.2 | Invito, modifica, disattivazione, recupero accesso utenti; email configurabile | F1 | todo | riusare `InvitationService`; SMTP da scegliere |
-| F2.3 | Permessi backend (incl. dati economici), anti-escalation, ultimo admin attivo | F2.2 | todo | |
-| F2.4 | Audit azioni sensibili del tenant; impostazioni base tenant | F2.3 | todo | `AuditLogger` esistente |
+| F2.1 | Layout responsive, navigazione, liste/dettagli, componenti form | F1 | done | menu laterale + drawer mobile; pagine errore in italiano |
+| F2.2 | Invito, modifica, disattivazione, recupero accesso utenti; email configurabile | F1 | done | senza SMTP il link è mostrato all'admin (D-016); invio email reale non verificato: manca un SMTP |
+| F2.3 | Permessi backend (incl. dati economici), anti-escalation, ultimo admin attivo | F2.2 | done | catalogo permessi + gate (D-015) |
+| F2.4 | Audit azioni sensibili del tenant; impostazioni base tenant | F2.3 | done | registro attività e impostazioni (contatti, sede, orari, testi, badge trattativa) |
 
 ## Fase 3 — Clienti e fornitori
 
@@ -128,5 +128,5 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 | # | Scenario | Stato | Test |
 |---|---|---|---|
 | 1 | Tenant A/B: nessun accesso incrociato (HTTP, pubblico, job) | parziale: utenti, host, sessioni, storage, cache, job | `Tenancy/*` |
-| 2 | Operatore non diventa superadmin né cambia tenant | parziale: tabelle/guard separati, tenant_id immutabile | `TenantIsolationTest`, `TenantAuthenticationTest` |
+| 2 | Operatore non diventa superadmin né cambia tenant | done | `UserManagementTest` |
 | 3–13 | Clienti, veicoli, costi, fornitori, pubblicazioni, vendita, concorrenza, import, sito, riservatezza, ripresa outbox | todo | fasi 3–13 |

@@ -4,6 +4,7 @@ export type AuthUser = {
     kind: 'platform' | 'tenant';
     role?: string;
     role_label?: string;
+    can?: string[];
 };
 
 export type SharedProps = {
@@ -12,7 +13,7 @@ export type SharedProps = {
     tenant: { name: string } | null;
     gestionalePath: string;
     auth: AuthUser | null;
-    flash: { status?: string | null; error?: string | null; invitation_url?: string | null };
+    flash: { status?: string | null; error?: string | null; invitation_url?: string | null; access_link?: string | null };
     errors: Record<string, string>;
 };
 

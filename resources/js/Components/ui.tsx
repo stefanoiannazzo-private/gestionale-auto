@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+import type React from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { useId } from 'react';
 
@@ -118,3 +120,77 @@ export function StatusBadge({ status, label }: { status: string; label: string }
         </span>
     );
 }
+
+type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string; hint?: ReactNode };
+
+export function Textarea({ label, error, hint, className, ...props }: TextareaProps) {
+    const id = useId();
+    return (
+        <div className={className}>
+            <label htmlFor={id} className="block text-sm font-medium text-neutral-800">
+                {label}
+            </label>
+            <textarea
+                id={id}
+                {...props}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+                className={cx('mt-1 block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm', error ? 'border-red-600' : 'border-neutral-300')}
+            />
+            {hint && (
+                <p id={`${id}-hint`} className="mt-1 text-xs text-neutral-500">
+                    {hint}
+                </p>
+            )}
+            {error && (
+                <p id={`${id}-error`} className="mt-1 text-sm text-red-700">
+                    {error}
+                </p>
+            )}
+        </div>
+    );
+}
+
+export function Checkbox({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+    const id = useId();
+    return (
+        <div className="flex items-start gap-2">
+            <input id={id} type="checkbox" className="mt-1" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+            <label htmlFor={id} className={cx('text-sm', disabled && 'text-neutral-400')}>
+                {label}
+                {hint && <span className="block text-xs text-neutral-500">{hint}</span>}
+            </label>
+        </div>
+    );
+}
+
+export function EmptyState({ children }: { children: ReactNode }) {
+    return <p className="rounded-md border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-neutral-600">{children}</p>;
+}
+
+export function Pagination({ meta }: { meta: { current_page: number; last_page: number; total: number; prev_page_url: string | null; next_page_url: string | null } }) {
+    if (meta.last_page <= 1) return null;
+    return (
+        <nav aria-label="Paginazione" className="mt-4 flex items-center justify-between text-sm">
+            {meta.prev_page_url ? (
+                <Link href={meta.prev_page_url} preserveScroll className="rounded border border-neutral-300 px-3 py-1 hover:bg-neutral-100">
+                    ← Precedenti
+                </Link>
+            ) : (
+                <span />
+            )}
+            <span className="text-neutral-600">
+                Pagina {meta.current_page} di {meta.last_page} · {meta.total} risultati
+            </span>
+            {meta.next_page_url ? (
+                <Link href={meta.next_page_url} preserveScroll className="rounded border border-neutral-300 px-3 py-1 hover:bg-neutral-100">
+                    Successivi →
+                </Link>
+            ) : (
+                <span />
+            )}
+        </nav>
+    );
+}
+
+export const formatDateTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—');

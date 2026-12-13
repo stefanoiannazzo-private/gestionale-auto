@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Permission;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Support\Tenancy\BelongsToTenant;
@@ -32,6 +33,8 @@ class User extends Authenticatable
     {
         return [
             'role' => UserRole::class,
+            'permissions' => 'array',
+            'disabled_at' => 'datetime',
             'status' => UserStatus::class,
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
@@ -47,5 +50,33 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
+    }
+
+    /**
+     * Permessi effettivi: quelli del ruolo più gli aggiuntivi concessi, limitati al catalogo
+     * e, per gli operatori, ai soli permessi concedibili (difesa contro dati alterati).
+     *
+     * @return list<Permission>
+     */
+    public function effectivePermissions(): array
+    {
+        $base = Permission::forRole($this->role);
+
+        if ($this->role === UserRole::Admin) {
+            return $base;
+        }
+
+        $grantable = Permission::grantableToOperator();
+        $extra = array_values(array_filter(array_map(
+            fn ($value) => is_string($value) ? Permission::tryFrom($value) : null,
+            $this->permissions ?? []
+        ), fn (?Permission $p) => $p !== null && in_array($p, $grantable, true)));
+
+        return array_values(array_unique([...$base, ...$extra], SORT_REGULAR));
+    }
+
+    public function hasPermission(Permission $permission): bool
+    {
+        return $this->isActive() && in_array($permission, $this->effectivePermissions(), true);
     }
 }

@@ -70,6 +70,9 @@ abstract class TestCase extends BaseTestCase
     /** Autentica un utente del tenant come farebbe il login (sessione con tenant_id). */
     protected function loginTenantUser(User $user): static
     {
+        // Sessione nuova a ogni cambio utente, come per due browser distinti.
+        $this->flushSession();
+
         return $this->actingAs($user, 'web')->withSession(['tenant_id' => $user->tenant_id]);
     }
 
