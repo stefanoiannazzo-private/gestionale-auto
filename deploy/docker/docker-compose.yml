@@ -1,0 +1,160 @@
+# Gestionale Auto — installazione di produzione su un server Linux con Docker.
+# Dalla cartella deploy/docker/:
+#   cp env.example .env    (e compilarlo)
+#   docker compose up -d --build
+# Guida completa: docs/PUBBLICAZIONE_VPS.md
+
+name: gestionale-auto
+
+x-app-env: &app-env
+  APP_NAME: "Gestionale Auto"
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?imposta APP_KEY nel file .env}
+  APP_URL: https://${ADMIN_HOST:?imposta ADMIN_HOST nel file .env}
+  APP_LOCALE: it
+  APP_FALLBACK_LOCALE: it
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: warning
+  TRUSTED_PROXIES: "*"
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_DATABASE: gestionale_auto
+  DB_USERNAME: gestionale_auto
+  DB_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD nel file .env}
+  SESSION_DRIVER: database
+  SESSION_ENCRYPT: "true"
+  SESSION_SECURE_COOKIE: "true"
+  SESSION_DOMAIN: ""
+  QUEUE_CONNECTION: database
+  CACHE_STORE: database
+  FILESYSTEM_DISK: local
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_SCHEME: ${MAIL_SCHEME:-smtps}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-465}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Gestionale Auto}
+  PLATFORM_CENTRAL_HOSTS: ${ADMIN_HOST}
+  PLATFORM_BASE_DOMAIN: ${PLATFORM_BASE_DOMAIN:?imposta PLATFORM_BASE_DOMAIN nel file .env}
+  PLATFORM_GESTIONALE_PATH: gestionale
+  INERTIA_DEVTOOLS_ENABLED: "false"
+  IMPORT_OCR_DRIVER: ${IMPORT_OCR_DRIVER:-none}
+  CHANNEL_SIMULATOR: "false"
+  TZ: Europe/Rome
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: gestionale_auto
+      MYSQL_USER: gestionale_auto
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?imposta DB_ROOT_PASSWORD nel file .env}
+      TZ: Europe/Rome
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    # non esposto su internet: raggiungibile solo dagli altri servizi
+    networks: [backend]
+
+  app:
+    build: &build
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: app
+      args:
+        WITH_OCR: ${WITH_OCR:-false}
+    image: gestionale-auto-app
+    restart: unless-stopped
+    command: ["app"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *app-env
+    volumes:
+      - storage:/var/www/html/storage/app
+    networks: [backend]
+
+  worker:
+    image: gestionale-auto-app
+    restart: unless-stopped
+    command: ["worker"]
+    depends_on: [app]
+    environment: *app-env
+    volumes:
+      - storage:/var/www/html/storage/app
+    networks: [backend]
+
+  scheduler:
+    image: gestionale-auto-app
+    restart: unless-stopped
+    command: ["scheduler"]
+    depends_on: [app]
+    environment: *app-env
+    volumes:
+      - storage:/var/www/html/storage/app
+    networks: [backend]
+
+  web:
+    build:
+      <<: *build
+      target: web
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      SITE_HOSTS: ${SITE_HOSTS:?imposta SITE_HOSTS nel file .env}
+      ACME_EMAIL: ${ACME_EMAIL:?imposta ACME_EMAIL nel file .env}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [backend]
+
+  # copia di sicurezza giornaliera: database e file privati (conservate le ultime 14)
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: ${DB_ROOT_PASSWORD}
+      TZ: Europe/Rome
+    volumes:
+      - ./backups:/backups
+      - storage:/storage:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          s=$$(date +%Y%m%d-%H%M)
+          mysqldump -h db -u root --single-transaction --routines --triggers gestionale_auto | gzip -9 > /backups/db-$$s.sql.gz \
+            && tar -czf /backups/files-$$s.tar.gz -C /storage private \
+            && (cd /backups && sha256sum db-$$s.sql.gz files-$$s.tar.gz > checksums-$$s.sha256) \
+            && echo "backup: $$s"
+          ls -1t /backups/db-*.sql.gz 2>/dev/null | tail -n +15 | while read f; do t=$${f#/backups/db-}; t=$${t%.sql.gz}; rm -f /backups/*-$$t.*; done
+          sleep 86400
+        done
+    networks: [backend]
+
+volumes:
+  db-data:
+  storage:
+  caddy-data:
+  caddy-config:
+
+networks:
+  backend:

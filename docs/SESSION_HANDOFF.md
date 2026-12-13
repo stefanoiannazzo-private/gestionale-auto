@@ -21,7 +21,7 @@ Ultimo aggiornamento: 13/12/2026, Fase 13 completata per tutto ciò che non rich
 ## Come riprendere
 1. Leggere la specifica completa e i file in `docs/`.
 2. `composer install && npm install`, configurare `.env` (vedi README), `php artisan migrate`, `php artisan test`.
-3. Prossimo task utile: **F13.4/F13.6** messa online sul dominio, solo con autorizzazione e accessi del committente (seguire `docs/MESSA_ONLINE.md`). F10–F12 restano bloccate. **F7.4** resta bloccato finché non arriva il campione reale del documento di acquisto: quando arriva, scrivere un parser dedicato in `app/Services/Imports/Parsers/`, metterlo in testa a `config/imports.php` e creare fixture anonimizzate.
+3. Prossimo task utile: **messa online su davidegallogarage.com** (Aruba), solo con autorizzazione e accessi del committente: seguire `docs/PUBBLICAZIONE_VPS.md` (Docker, D-044). In attesa di sapere se il prodotto Aruba è un VPS e se è lo stesso server di RicettaQuadra. F10–F12 restano bloccate. **F7.4** resta bloccato finché non arriva il campione reale del documento di acquisto: quando arriva, scrivere un parser dedicato in `app/Services/Imports/Parsers/`, metterlo in testa a `config/imports.php` e creare fixture anonimizzate.
 
 ## Punti di attenzione
 - Lo stato commerciale «venduta» si imposta solo confermando una pratica; annullando la vendita torna «in vendita».

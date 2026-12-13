@@ -119,7 +119,7 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 | F13.1 | Dashboard | F5, F6, F8, F9 | done | blocchi per permesso, dati economici solo con `economics.view` (D-043) |
 | F13.2 | Test critici (isolamento, documenti, concorrenza, costi, pubblicazione, esposizione) | tutte | done | checklist sotto, 174 test |
 | F13.3 | Scenari reali desktop/mobile | F9 | done | schermate Chrome di ogni fase con dati fittizi; da ripetere sul dominio reale |
-| F13.4 | Configurazione produzione, worker, scheduler, segreti, HTTPS, backup e ripristino | — | blocked | predisposta in `deploy/` e `MESSA_ONLINE.md`, backup e prova di ripristino verificati in locale; **mancano hosting e dominio** |
+| F13.4 | Configurazione produzione, worker, scheduler, segreti, HTTPS, backup e ripristino | — | blocked | predisposta: Docker in `deploy/docker/` e `PUBBLICAZIONE_VPS.md` (scelta), in alternativa `deploy/` e `MESSA_ONLINE.md`; dominio davidegallogarage.com acquistato su Aruba, **in attesa di attivazione e accessi al server**. Immagine Docker non costruita in questo ambiente (mirror Debian non raggiungibile): compose e Caddyfile validati |
 | F13.5 | README installazione, guide, variabili, attivazione portali, materiali mancanti | — | done | `MESSA_ONLINE.md`, `GUIDA_UTENTE.md`, `INTEGRATIONS.md`, `PROJECT_BRIEF.md` |
 | F13.6 | Versione revisionabile, rilascio e rollback | F13.4 | blocked | `deploy/release.sh` (rilascio a cartelle, rollback); deploy solo con autorizzazione e accessi |
 

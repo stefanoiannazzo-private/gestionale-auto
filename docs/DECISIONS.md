@@ -138,3 +138,6 @@ Il sito usa solo cookie tecnici (sessione e protezione dei moduli): nessuna anal
 
 ## D-043 — Bacheca per permessi
 Ogni blocco della bacheca viene calcolato e inviato solo se l'utente ha il permesso della sezione collegata. Il costo del magazzino (acquisto + costi consuntivi IVA inclusa, stime escluse) e la differenza gestionale lorda del mese richiedono `economics.view`: agli operatori questi dati non arrivano nemmeno nella risposta. Una sincronizzazione ferma da oltre 15 minuti conta come problema, insieme agli errori.
+
+## D-044 — Produzione su VPS con Docker, come RicettaQuadra
+Il gestionale richiede processi sempre attivi (coda, scheduler) e accesso SSH: per davidegallogarage.com si usa un server VPS Linux con Docker (Caddy con HTTPS automatico, PHP-FPM, worker, scheduler, MySQL 8.4, backup giornaliero), stessa impostazione già scelta per RicettaQuadra. Un hosting condiviso resta possibile solo come ripiego (`QUEUE_WORK_VIA_SCHEDULER=true` con un cron ogni minuto). Il dominio secondario `www.` reindirizza (301) al principale; dietro il proxy `TRUSTED_PROXIES` fa riconoscere HTTPS e IP reali.

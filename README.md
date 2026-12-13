@@ -93,9 +93,11 @@ php artisan platform:create-superadmin ops@esempio.it --generate               #
 | `PLATFORM_INVITATION_TTL_HOURS` | `72` | validità dei link di attivazione |
 | `INERTIA_DEVTOOLS_ENABLED` | `false` | lasciare spento: registrerebbe dati di tenant su disco |
 | `IMPORT_OCR_DRIVER` | `none` | `tesseract` per leggere le scansioni (richiede tesseract e poppler sul server) |
+| `TRUSTED_PROXIES` | vuoto | `*` dietro il reverse proxy HTTPS del server |
+| `QUEUE_WORK_VIA_SCHEDULER` | `false` | `true` solo su hosting senza worker: lo scheduler svuota la coda ogni minuto |
 | `CHANNEL_SIMULATOR` | `false` | portale simulato, solo in locale e nei test; in produzione non esiste |
 
-Messa online, rilascio, backup e ripristino: `docs/MESSA_ONLINE.md` e la cartella `deploy/`. Guida per superadmin, amministratori e operatori: `docs/GUIDA_UTENTE.md`.
+Messa online: `docs/PUBBLICAZIONE_VPS.md` (server con Docker, scelta per davidegallogarage.com) oppure `docs/MESSA_ONLINE.md` (server tradizionale, cartella `deploy/`). Guida per superadmin, amministratori e operatori: `docs/GUIDA_UTENTE.md`.
 
 `SESSION_DOMAIN` deve restare vuoto (cookie legati al singolo host).
 

@@ -15,6 +15,9 @@ return [
 
     'default' => env('QUEUE_CONNECTION', 'database'),
 
+    // true su hosting senza worker sempre attivo: la coda viene svuotata dallo scheduler ogni minuto.
+    'work_via_scheduler' => (bool) env('QUEUE_WORK_VIA_SCHEDULER', false),
+
     /*
     |--------------------------------------------------------------------------
     | Queue Connections

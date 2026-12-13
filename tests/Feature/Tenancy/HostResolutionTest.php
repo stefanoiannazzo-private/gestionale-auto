@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Tenancy;
 
+use App\Enums\DomainType;
 use App\Enums\TenantStatus;
+use App\Models\TenantDomain;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -80,5 +82,28 @@ class HostResolutionTest extends TestCase
         $this->post($this->tenantUrl($tenant, '/admin/tenants'), ['name' => 'X', 'slug' => 'x'])->assertNotFound();
 
         $this->assertDatabaseMissing('tenants', ['slug' => 'x']);
+    }
+
+    public function test_secondary_domain_redirects_to_primary_keeping_path(): void
+    {
+        $tenant = $this->makeTenant('alfa');
+        $www = new TenantDomain(['host' => 'www.rivenditore.test', 'type' => DomainType::Custom, 'is_primary' => false]);
+        $www->tenant_id = $tenant->id;
+        $www->verified_at = now();
+        $www->save();
+
+        $this->get('http://www.rivenditore.test/veicoli?tipo=auto')->assertRedirect('http://alfa.piattaforma.test/veicoli?tipo=auto')->assertStatus(301);
+        // Un invio di modulo non viene reindirizzato (perderebbe i dati).
+        $this->post('http://www.rivenditore.test/richieste', [])->assertStatus(302)->assertSessionHas('inquiry_sent');
+    }
+
+    public function test_forwarded_headers_are_trusted_only_when_configured(): void
+    {
+        $this->makeTenant('alfa');
+        $headers = ['X-Forwarded-Proto' => 'https', 'X-Forwarded-For' => '203.0.113.9'];
+
+        $this->get('http://alfa.piattaforma.test/', $headers)->assertOk()->assertSee('http://alfa.piattaforma.test', false);
+        config(['app.trusted_proxies' => '*']);
+        $this->get('http://alfa.piattaforma.test/', $headers)->assertOk()->assertSee('https://alfa.piattaforma.test', false);
     }
 }

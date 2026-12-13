@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Primo middleware globale. Determina l'area dall'host della richiesta:
  * - host centrale (PLATFORM_CENTRAL_HOSTS) => area "central", nessun tenant, guard "platform";
  * - host registrato e verificato di un tenant non "pending" => area "tenant", contesto impostato;
+ * - host secondario verificato => 301 verso il dominio principale del tenant (solo GET/HEAD);
  * - qualsiasi altro host => 404, senza dettagli.
  *
  * Il tenant non viene mai preso da parametri, header personalizzati o input del browser.
@@ -44,6 +45,19 @@ class ResolveTenantFromHost
 
         if ($domain === null || $domain->tenant->status === TenantStatus::Pending) {
             abort(404);
+        }
+
+        // Un dominio secondario (es. www.) porta a quello principale: un solo indirizzo per pagina.
+        if (! $domain->is_primary && $request->isMethodSafe()) {
+            $primary = TenantDomain::query()->where('tenant_id', $domain->tenant_id)
+                ->where('is_primary', true)->whereNotNull('verified_at')->value('host');
+            if ($primary !== null && $primary !== $host) {
+                $port = in_array($request->getPort(), [80, 443], true) ? '' : ':'.$request->getPort();
+
+                $scheme = str_starts_with((string) config('app.url'), 'https://') ? 'https' : $request->getScheme();
+
+                return redirect()->away($scheme.'://'.$primary.$port.$request->getRequestUri(), 301);
+            }
         }
 
         $this->context->set($domain->tenant);
