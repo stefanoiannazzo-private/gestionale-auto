@@ -17,6 +17,7 @@ enum Permission: string
     case VehiclesManage = 'vehicles.manage';
     case CostsManage = 'costs.manage';
     case SalesManage = 'sales.manage';
+    case SalesCorrect = 'sales.correct';
     case PublicationsManage = 'publications.manage';
     case ImportsManage = 'imports.manage';
 
@@ -32,6 +33,7 @@ enum Permission: string
             self::VehiclesManage => 'Gestire veicoli e foto',
             self::CostsManage => 'Gestire lavorazioni e costi',
             self::SalesManage => 'Gestire pratiche di vendita',
+            self::SalesCorrect => 'Rettificare o annullare vendite confermate',
             self::PublicationsManage => 'Gestire pubblicazioni',
             self::ImportsManage => 'Importare documenti di acquisto',
         };
@@ -40,7 +42,7 @@ enum Permission: string
     /** Permessi riservati agli amministratori: non concedibili agli operatori. */
     public function adminOnly(): bool
     {
-        return in_array($this, [self::UsersManage, self::SettingsManage], true);
+        return in_array($this, [self::UsersManage, self::SettingsManage, self::SalesCorrect], true);
     }
 
     /** @return list<self> */

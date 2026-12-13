@@ -5,11 +5,13 @@ namespace App\Enums;
 enum DocumentCategory: string
 {
     case Purchase = 'purchase';
+    case Sale = 'sale';
 
     public function label(): string
     {
         return match ($this) {
             self::Purchase => 'Documento di acquisto',
+            self::Sale => 'Documento di vendita',
         };
     }
 

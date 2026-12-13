@@ -93,3 +93,15 @@ Il prezzo di una lavorazione è una stima finché non viene segnato «definitivo
 
 ## D-028 — Differenza gestionale lorda
 Calcolata solo con il prezzo definitivo della pratica (Fase 6): prezzo definitivo − prezzo d'acquisto − costi consuntivi. L'interfaccia la definisce esplicitamente come non utile netto, non margine fiscale, non liquidazione IVA. Nessun automatismo fiscale.
+
+## D-029 — Snapshot alla conferma
+Confermando, la pratica fissa i dati di cliente (nome, P.IVA/CF, indirizzo) e veicolo (titolo, targa, telaio, km). Le modifiche successive all'anagrafica non riscrivono le vendite passate; la scheda mostra comunque il collegamento al cliente attuale. Una rettifica che cambia cliente aggiorna lo snapshot del cliente.
+
+## D-030 — Vendite confermate: rettifica solo motivata
+Una vendita confermata non si modifica direttamente. Data, prezzo e cliente si correggono con una rettifica, l'annullamento rimette il veicolo in vendita: entrambi richiedono il nuovo permesso `sales.correct` (solo amministratori, non concedibile agli operatori) e un motivo, e restano in `sale_revisions` e nel registro attività. Gli allegati di una vendita confermata si eliminano solo con lo stesso permesso.
+
+## D-031 — Eventi di vendita onesti
+L'evento `sale.confirmed` viene sempre scritto e consegnato, ma finché non esistono canali (Fase 8) il suo esito dichiara «nessuna pubblicazione attiva da ritirare». Nessun ritiro viene simulato. L'annullamento di una vendita non ripubblica nulla in automatico.
+
+## D-032 — Visibilità dei prezzi di vendita
+Chi gestisce le pratiche (anche gli operatori) vede il prezzo definitivo perché lo inserisce. Il riepilogo con acquisto, costi e differenza gestionale lorda resta riservato a `economics.view`.

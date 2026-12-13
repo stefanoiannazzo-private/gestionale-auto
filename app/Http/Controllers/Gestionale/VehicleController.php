@@ -13,6 +13,7 @@ use App\Enums\VehicleType;
 use App\Http\Controllers\Controller;
 use App\Models\CostEntry;
 use App\Models\Document;
+use App\Models\Sale;
 use App\Models\StockEntry;
 use App\Models\StockPhoto;
 use App\Models\User;
@@ -24,6 +25,7 @@ use App\Services\Vehicles\VehicleException;
 use App\Services\Vehicles\VehicleService;
 use App\Support\Money;
 use App\Support\Presenters\CostPresenter;
+use App\Support\Presenters\SalePresenter;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -115,7 +117,7 @@ class VehicleController extends Controller
     {
         $user = $request->user();
         $economics = $this->canEconomics($user);
-        $e = $stockEntry->load(['vehicle.make', 'vehicle.model', 'photos', 'documents.uploader', 'vehicle.stockEntries']);
+        $e = $stockEntry->load(['vehicle.make', 'vehicle.model', 'photos', 'documents.uploader', 'vehicle.stockEntries', 'confirmedSale.customer']);
         $v = $e->vehicle;
 
         return Inertia::render('Gestionale/Vehicles/Show', [
@@ -133,6 +135,12 @@ class VehicleController extends Controller
                 'editorial_status' => $e->editorial_status->value,
                 'editorial_label' => $e->editorial_status->label(),
                 'is_open' => $e->isOpen(),
+                'sold' => $e->confirmedSale ? [
+                    'sale_id' => $e->confirmedSale->id,
+                    'date' => $e->confirmedSale->sale_date?->toDateString(),
+                    'price' => $user->hasPermission(Permission::SalesManage) || $economics ? Money::format($e->confirmedSale->final_price_cents) : null,
+                    'customer' => $e->confirmedSale->customerName(),
+                ] : null,
                 'created_at' => $e->created_at?->toIso8601String(),
             ],
             'missing' => $this->publishability->missing($e),
@@ -172,7 +180,12 @@ class VehicleController extends Controller
                 ? $e->costs()->with(['supplier', 'workOrder'])->get()->map(fn (CostEntry $c) => CostPresenter::cost($c))->values()
                 : [],
             // Riepilogo economico: solo con economics.view (contiene il prezzo d'acquisto).
-            'summary' => $economics ? $this->formatSummary($this->costs->summary($e)) : null,
+            'summary' => $economics ? $this->formatSummary($this->costs->summary($e, $e->confirmedSale?->final_price_cents)) : null,
+            // Vendita: data, prezzo e cliente letti dalla pratica (nessuna copia sul veicolo).
+            'sales' => $user->hasPermission(Permission::SalesManage)
+                ? $e->sales()->with('documents')->get()->map(fn (Sale $s) => SalePresenter::history($s, true, true))->values()
+                : [],
+            'canSales' => $user->hasPermission(Permission::SalesManage),
             'canNewCycle' => ! $v->stockEntries->contains(fn (StockEntry $c) => $c->isOpen()),
             'limits' => $this->limits(),
             'commercialOptions' => array_values(array_filter(CommercialStatus::options(), fn ($o) => $o['value'] !== 'sold')),

@@ -83,7 +83,8 @@ Regola: controller sottili; la logica di dominio sta in servizi applicativi usat
 
 ## 6. Code, scheduler, email
 
-- `QUEUE_CONNECTION=database`; worker `php artisan queue:work`. Scheduler `php artisan schedule:work` (riconciliazioni, retry outbox, pulizie) dalla Fase 6/8.
+- `QUEUE_CONNECTION=database`; worker `php artisan queue:work`. Scheduler `php artisan schedule:work` (o cron `schedule:run` ogni minuto): dalla Fase 6 esegue `outbox:dispatch` ogni minuto. In produzione **worker e scheduler sono obbligatori**: senza, gli eventi di vendita restano in coda (nessuna perdita, solo ritardo).
+- Un job sulla coda `sync` gira dentro il chiamante: il contesto tenant viene sospeso all'inizio e ripristinato alla fine (AppServiceProvider), mentre sui worker viene sempre azzerato tra un job e l'altro.
 - Email: driver configurabile; in locale `log`. Le richieste dal sito e le pratiche vengono salvate prima di qualsiasi invio (Fase 9).
 
 ## 7. Modello dati (disegno F0.4)
@@ -132,13 +133,20 @@ Nessuna cancellazione a cascata di entità con storico economico: archiviazione 
 | Lavorazione | `work_orders` (F5 ✓) | ciclo di stock e fornitore con FK composite, descrizione, stato `to_start/in_progress/completed/cancelled`, date affidamento / rilascio previsto / completamento; ritardo = aperta con rilascio previsto passato; «in corso» senza data = da completare |
 | Pubblicazione (osservato) | non configurato, non pubblicato, da completare, in coda, in elaborazione, inviato/in attesa di conferma, pubblicato, aggiornamento pendente, rimozione pendente, rimosso, errore | lo stato desiderato è separato |
 
-## 9. Flusso di vendita (F6, disegno)
+## 9. Flusso di vendita [F6 ✓]
 
 1. Pratica in bozza: cliente, ciclo di stock, data, prezzo; allegati caricati sulla pratica.
 2. Conferma (una transazione): `SELECT … FOR UPDATE` del ciclo di stock; verifica che non esista altra pratica confermata (vincolo unico come ultima difesa); pratica → confermata con snapshot; ciclo → venduta; per ogni pubblicazione attiva stato desiderato → rimosso; scrittura evento `sale.confirmed` in outbox; audit.
 3. Dopo il commit: il dispatcher legge l'outbox e accoda i job di ritiro (idempotenti). Crash tra commit e accodamento: l'evento resta in outbox e viene ripreso.
 4. Errore del portale: la vendita resta confermata, la pubblicazione mostra «rimozione pendente/errore», retry con backoff, notifica interna.
 5. Job di pubblicazione obsoleti: prima dell'invio rileggono stato desiderato e versione; se il ciclo è venduto o la versione è superata, non inviano nulla.
+
+Implementazione (F6):
+- Tabelle `sales` (bozza/confermata/annullata, `version` per il controllo di modifiche concorrenti, `snapshot` JSON di cliente e veicolo alla conferma), `sale_revisions` (rettifiche e annullamenti con valori prima/dopo e motivo), `outbox_events` (tabella di piattaforma con `tenant_id`).
+- Colonna generata `confirmed_stock_entry_id` + `UNIQUE(tenant_id, confirmed_stock_entry_id)`: al massimo una vendita confermata per ciclo di stock, anche aggirando il servizio.
+- `documents` ha un solo proprietario: ciclo di stock (acquisto) **oppure** pratica (vendita), CHECK `documents_single_owner`. Cliente e veicolo mostrano gli stessi record della pratica, senza copie.
+- `SaleService`: `saveDraft`, `confirm`, `cancelDraft`, `correct`, `cancelConfirmed`; tutto in transazione con lock su pratica e ciclo.
+- Outbox: `Outbox::record()` scrive nella transazione e chiede `ProcessOutbox` dopo il commit; `OutboxDispatcher` usa `FOR UPDATE SKIP LOCKED`, esegue l'handler nel contesto del tenant, segna `processed_at` (idempotenza) e in caso di errore ritenta con attesa crescente (2, 4, 8… fino a 60 minuti). Handler in `config/outbox.php`: oggi `sale.confirmed` registra che non ci sono pubblicazioni da ritirare (canali dalla Fase 8), `sale.cancelled` non fa nulla (nessuna ripubblicazione automatica).
 
 ## 10. Sicurezza trasversale
 

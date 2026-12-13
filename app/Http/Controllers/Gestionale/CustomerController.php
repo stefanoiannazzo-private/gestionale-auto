@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Gestionale;
 
 use App\Enums\AddressType;
 use App\Enums\CustomerKind;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
+use App\Models\Sale;
 use App\Services\Customers\CustomerService;
+use App\Support\Presenters\SalePresenter;
 use App\Support\Validation\ItalianIds;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -71,8 +74,10 @@ class CustomerController extends Controller
         return redirect()->route('gestionale.customers.show', $customer)->with('status', 'Cliente registrato.');
     }
 
-    public function show(Customer $customer): Response
+    public function show(Request $request, Customer $customer): Response
     {
+        $user = $request->user();
+        $canSales = $user->hasPermission(Permission::SalesManage);
         $customer->load('addresses');
 
         return Inertia::render('Gestionale/Customers/Show', [
@@ -84,8 +89,11 @@ class CustomerController extends Controller
                 ]),
             ],
             // Si popola con la Fase 6: una riga per pratica, con veicolo, data, prezzo (se autorizzato), stato e documenti.
-            'sales' => [],
-            'salesAvailable' => false,
+            // Una riga per pratica, con il proprio veicolo e i propri allegati (gli stessi record visti dal veicolo).
+            'sales' => $customer->sales()->with(['documents', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model'])->get()
+                ->map(fn (Sale $s) => SalePresenter::history($s, $canSales, $canSales || $user->hasPermission(Permission::EconomicsView)))->values(),
+            'salesAvailable' => true,
+            'canSales' => $canSales,
         ]);
     }
 

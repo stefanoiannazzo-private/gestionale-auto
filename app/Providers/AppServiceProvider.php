@@ -31,9 +31,27 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Difesa in profondità per i worker: nessun contesto tenant sopravvive tra due job.
-        $clear = fn () => $this->app->make(TenantContext::class)->clear();
-        Event::listen(JobProcessing::class, $clear);
-        Event::listen(JobProcessed::class, $clear);
-        Event::listen(JobExceptionOccurred::class, $clear);
+        // Un job "sync" gira dentro il chiamante: parte senza contesto e, finito, ripristina
+        // quello del chiamante, che altrimenti resterebbe azzerato a metà operazione.
+        $suspended = [];
+        Event::listen(JobProcessing::class, function (JobProcessing $e) use (&$suspended) {
+            $context = $this->app->make(TenantContext::class);
+            if ($e->connectionName === 'sync') {
+                $suspended[] = $context->get();
+            }
+            $context->clear();
+        });
+        $restore = function (JobProcessed|JobExceptionOccurred $e) use (&$suspended) {
+            $context = $this->app->make(TenantContext::class);
+            $context->clear();
+            if ($e->connectionName === 'sync' && $suspended !== []) {
+                $previous = array_pop($suspended);
+                if ($previous !== null) {
+                    $context->set($previous);
+                }
+            }
+        };
+        Event::listen(JobProcessed::class, $restore);
+        Event::listen(JobExceptionOccurred::class, $restore);
     }
 }

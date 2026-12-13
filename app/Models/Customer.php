@@ -48,6 +48,11 @@ class Customer extends Model
         return $this->kind === CustomerKind::Company ? AddressType::RegisteredOffice : AddressType::Residence;
     }
 
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class)->orderByDesc('id');
+    }
+
     public function displayName(): string
     {
         return $this->kind === CustomerKind::Company

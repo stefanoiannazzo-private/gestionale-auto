@@ -53,6 +53,12 @@ final class AuditLabels
         'cost.created' => 'Spesa registrata',
         'cost.updated' => 'Spesa modificata',
         'cost.deleted' => 'Spesa eliminata',
+        'sale.created' => 'Pratica di vendita creata',
+        'sale.updated' => 'Pratica di vendita modificata',
+        'sale.confirmed' => 'Vendita confermata',
+        'sale.draft_cancelled' => 'Bozza di pratica annullata',
+        'sale.corrected' => 'Vendita rettificata',
+        'sale.cancelled' => 'Vendita confermata annullata',
     ];
 
     public static function label(string $action): string

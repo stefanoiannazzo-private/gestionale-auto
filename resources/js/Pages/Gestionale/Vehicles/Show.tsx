@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { SaleHistory, type SaleHistoryRow } from '../../../Components/sales';
 import { CostCell, ReleaseDate, WorkLink, WorkStatus, type CostAmounts, type WorkRow } from '../../../Components/costs';
 import { Button, Card, EmptyState, Field, StatusBadge, cx, formatDate, formatDateTime, formatNumber } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
@@ -43,6 +44,7 @@ type Vehicle = {
     editorial_status: string;
     editorial_label: string;
     is_open: boolean;
+    sold: { sale_id: number; date: string | null; price: string | null; customer: string } | null;
 };
 type Limits = { photo_max_mb: number; photo_max_count: number; photo_formats: string; photo_min_side: number; document_max_mb: number; document_formats: string };
 type CostRow = CostAmounts & {
@@ -70,6 +72,8 @@ type Summary = {
 type Props = {
     vehicle: Vehicle;
     canCosts: boolean;
+    canSales: boolean;
+    sales: SaleHistoryRow[];
     works: WorkRow[];
     costs: CostRow[];
     summary: Summary | null;
@@ -125,7 +129,7 @@ export default function Show(props: Props) {
         { id: 'foto', label: 'Foto', count: photos.length },
         { id: 'documenti', label: 'Documenti', hidden: !canEconomics, count: documents?.length },
         { id: 'costi', label: 'Costi e lavori', count: props.works.length + props.costs.filter((c) => !c.work_order_id).length },
-        { id: 'vendita', label: 'Vendita e pratiche', phase: 6 },
+        { id: 'vendita', label: 'Vendita e pratiche', count: props.sales.length },
         { id: 'canali', label: 'Canali', phase: 8 },
     ];
 
@@ -191,7 +195,7 @@ export default function Show(props: Props) {
             </div>
 
             <div role="tabpanel">
-                {tab === 'riepilogo' && <Summary {...props} onTab={select} post={post} />}
+                {tab === 'riepilogo' && <Summary {...props} onTab={select} post={post} gestionalePath={gestionalePath} />}
                 {tab === 'acquisto' && canEconomics && (
                     <Card title="Acquisto">
                         <dl className="grid gap-4 sm:grid-cols-3">
@@ -240,11 +244,26 @@ export default function Show(props: Props) {
                 {tab === 'documenti' && documents && <Documents base={base} documents={documents} limits={limits} />}
                 {tab === 'costi' && <CostsTab base={base} gestionalePath={gestionalePath} {...props} />}
                 {tab === 'vendita' && (
-                    <Card title="Vendita e pratiche">
-                        <NotYet phase={6}>
-                            Qui comparirà la pratica di vendita con cliente, data e prezzo definitivo e i suoi documenti. Lo stato «venduta» si imposta solo confermando la pratica, non da questa
-                            scheda.
-                        </NotYet>
+                    <Card
+                        title="Vendita e pratiche"
+                        actions={
+                            props.canSales && v.is_open ? (
+                                <Link href={`${gestionalePath}/pratiche/nuova?veicolo=${v.id}`} className="rounded-md bg-brand-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-800">
+                                    Nuova pratica
+                                </Link>
+                            ) : undefined
+                        }
+                    >
+                        {!props.canSales ? (
+                            <p className="text-sm text-neutral-600">Non hai il permesso per le pratiche di vendita.</p>
+                        ) : (
+                            <SaleHistory
+                                sales={props.sales}
+                                base={gestionalePath}
+                                show="customer"
+                                empty="Nessuna pratica per questo ingresso in stock. Il veicolo risulta venduto solo quando una pratica viene confermata."
+                            />
+                        )}
                     </Card>
                 )}
                 {tab === 'canali' && (
@@ -260,7 +279,7 @@ export default function Show(props: Props) {
     );
 }
 
-function Summary({ vehicle: v, missing, photos, commercialOptions, onTab, post }: Props & { onTab: (t: Tab) => void; post: (path: string, data?: Record<string, string>) => void }) {
+function Summary({ vehicle: v, missing, photos, commercialOptions, onTab, post, gestionalePath }: Props & { onTab: (t: Tab) => void; post: (path: string, data?: Record<string, string>) => void; gestionalePath: string }) {
     const cover = photos.find((p) => p.is_cover);
     const archived = v.editorial_status === 'archived';
     return (
@@ -328,9 +347,20 @@ function Summary({ vehicle: v, missing, photos, commercialOptions, onTab, post }
                             ))}
                         </div>
                     ) : (
-                        <p className="text-sm">Venduta tramite pratica di vendita.</p>
+                        <div className="text-sm">
+                            <p className="font-medium">Venduta</p>
+                            {v.sold && (
+                                <p className="mt-1 text-neutral-700">
+                                    {v.sold.date && `Il ${formatDate(v.sold.date)} a ${v.sold.customer}`}
+                                    {v.sold.price && ` per ${v.sold.price}`}.{' '}
+                                    <Link href={`${gestionalePath}/pratiche/${v.sold.sale_id}`} className="text-brand-800 underline">
+                                        Apri la pratica
+                                    </Link>
+                                </p>
+                            )}
+                        </div>
                     )}
-                    <p className="mt-3 text-xs text-neutral-500">«Venduta» si ottiene solo confermando la pratica di vendita (Fase 6).</p>
+                    <p className="mt-3 text-xs text-neutral-500">«Venduta» si ottiene solo confermando la pratica di vendita.</p>
                 </Card>
 
                 <Card title="Pronta per la pubblicazione?">
@@ -491,7 +521,7 @@ function CostsTab({ base, gestionalePath, canCosts, works, costs, summary }: Pro
                             )}
                             <div className="border-t border-neutral-200 pt-2">
                                 <Row label="Prezzo di pubblicazione" value={summary.base_price ?? '—'} />
-                                <Row label="Prezzo definitivo" value={summary.final_price ?? 'dalla pratica (F6)'} />
+                                <Row label="Prezzo definitivo" value={summary.final_price ?? 'nessuna vendita'} />
                                 <Row label="Differenza gestionale lorda" value={summary.gross_difference ?? '—'} strong />
                             </div>
                         </dl>
@@ -745,7 +775,7 @@ function Documents({ base, documents, limits }: { base: string; documents: Doc[]
         <div className="space-y-6">
             <Card title="Documenti di acquisto">
                 <p className="mb-4 text-sm text-neutral-600">
-                    Documenti privati: restano nel gestionale e non sono mai raggiungibili dal sito. I documenti delle vendite si caricheranno sulla pratica (Fase 6).
+                    Documenti privati: restano nel gestionale e non sono mai raggiungibili dal sito. I documenti delle vendite si caricano sulla pratica di vendita.
                 </p>
                 {documents.length === 0 ? (
                     <EmptyState>Nessun documento di acquisto caricato.</EmptyState>

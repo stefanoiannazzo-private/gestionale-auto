@@ -13,6 +13,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Costs\CostService;
 use App\Services\Platform\TenantProvisioner;
+use App\Services\Sales\SaleService;
+use App\Services\Vehicles\DocumentService;
 use App\Services\Vehicles\PhotoService;
 use App\Services\Vehicles\VehicleService;
 use App\Support\Tenancy\TenantContext;
@@ -146,6 +148,9 @@ class SeedDemo extends Command
                 'purchase_date' => now()->subDays(5)->toDateString(), 'photos' => 1],
             ['type' => 'motorcycle', 'make' => 'Ducati', 'model' => 'Monster', 'plate' => 'ZZ 03 DM', 'fuel' => 'petrol', 'registration_year' => 2018,
                 'displacement_cc' => 821, 'body_type' => 'naked', 'mileage_km' => 15000, 'photos' => 0],
+            ['type' => 'car', 'make' => 'Fiat', 'model' => '500', 'version' => '1.0 Hybrid', 'plate' => 'ZZ 004 DM', 'fuel' => 'hybrid_petrol', 'gearbox' => 'manual',
+                'registration_year' => 2022, 'mileage_km' => 21000, 'title' => 'Fiat 500 Hybrid DEMO', 'base_price_cents' => 1350000, 'purchase_price_cents' => 1080000,
+                'purchase_date' => now()->subDays(40)->toDateString(), 'photos' => 1],
         ];
         $palette = [[176, 58, 46], [40, 80, 140], [60, 60, 60]];
         $entries = [];
@@ -178,6 +183,48 @@ class SeedDemo extends Command
             'expected_release_on' => now()->addDays(4)->toDateString(), 'price_cents' => 28000, 'price_final' => false]), $admin);
         $costs->saveWorkOrder($entries[2], null, $work(['supplier_id' => $suppliers[0]->id, 'description' => 'Verniciatura serbatoio DEMO', 'status' => 'in_progress',
             'assigned_on' => now()->subDays(1)->toDateString()]), $admin);
+        $costs->saveCost($entries[3], null, ['category' => 'transport', 'supplier_id' => $suppliers[2]->id, 'description' => null, 'incurred_on' => now()->subDays(38)->toDateString(),
+            'kind' => 'actual', 'amount_cents' => 15000, 'vat_mode' => 'plus_vat', 'vat_rate_bp' => 2200], $admin);
+
+        // Pratiche fittizie: la 500 venduta a Rossi DEMO con contratto finto, una bozza sulla Golf.
+        $sales = app(SaleService::class);
+        $rossi = Customer::query()->where('last_name', 'Rossi DEMO')->firstOrFail();
+        $company = Customer::query()->where('company_name', 'Noleggi Esempio DEMO Srl')->firstOrFail();
+        $sold = $sales->saveDraft(null, ['stock_entry_id' => $entries[3]->id, 'customer_id' => $rossi->id, 'sale_date' => now()->subDays(3)->toDateString(),
+            'final_price_cents' => 1320000, 'notes' => 'Pratica dimostrativa fittizia.'], $admin);
+        app(DocumentService::class)->uploadToSale($sold, $this->demoPdf('CONTRATTO DI VENDITA DEMO - DOCUMENTO FITTIZIO'), 'Contratto di vendita DEMO', $admin);
+        $sales->confirm($sold->refresh(), $sold->version, $admin);
+        $sales->saveDraft(null, ['stock_entry_id' => $entries[1]->id, 'customer_id' => $company->id, 'sale_date' => null,
+            'final_price_cents' => 2100000, 'notes' => 'In attesa della fine lavori.'], $admin);
+    }
+
+    /** PDF minimale di una pagina con una riga di testo: solo per la demo. */
+    private function demoPdf(string $text): UploadedFile
+    {
+        $stream = 'BT /F1 18 Tf 60 760 Td ('.$text.') Tj ET';
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            '<< /Length '.strlen($stream)." >>\nstream\n{$stream}\nendstream",
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        ];
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+        foreach ($objects as $i => $o) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($i + 1)." 0 obj\n{$o}\nendobj\n";
+        }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 6\n0000000000 65535 f \n";
+        foreach ($offsets as $off) {
+            $pdf .= sprintf("%010d 00000 n \n", $off);
+        }
+        $pdf .= "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
+        $path = tempnam(sys_get_temp_dir(), 'demo').'.pdf';
+        file_put_contents($path, $pdf);
+
+        return new UploadedFile($path, 'contratto-vendita-demo.pdf', 'application/pdf', null, true);
     }
 
     private function demoImage(array $rgb, string $label): UploadedFile

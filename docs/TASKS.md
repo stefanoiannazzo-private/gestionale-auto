@@ -63,11 +63,11 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 
 | ID | Task | Dip. | Stato |
 |---|---|---|---|
-| F6.1 | Pratica: cliente, ciclo, data, prezzo, bozza/confermata | F5 | todo |
-| F6.2 | Upload multiplo privato per pratica, viste condivise cliente/veicolo | F6.1 | todo |
-| F6.3 | Conferma transazionale, concorrenza, stato commerciale, outbox | F6.1 | todo |
-| F6.4 | Rettifiche autorizzate e tracciate, protezione storico | F6.3 | todo |
-| F6.5 | Differenza gestionale lorda con definizione esplicita | F6.3, F5.4 | todo |
+| F6.1 | Pratica: cliente, ciclo, data, prezzo, bozza/confermata | F5 | done |
+| F6.2 | Upload multiplo privato per pratica, viste condivise cliente/veicolo | F6.1 | done |
+| F6.3 | Conferma transazionale, concorrenza, stato commerciale, outbox | F6.1 | done |
+| F6.4 | Rettifiche autorizzate e tracciate, protezione storico | F6.3 | done |
+| F6.5 | Differenza gestionale lorda con definizione esplicita | F6.3, F5.4 | done |
 
 ## Fase 7 — Importazione documenti
 

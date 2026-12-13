@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Button, Card, EmptyState, formatDateTime } from '../../../Components/ui';
+import { SaleHistory, type SaleHistoryRow } from '../../../Components/sales';
+import { Button, Card, formatDateTime } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
 
@@ -18,7 +19,9 @@ type Props = {
         created_at: string | null;
         addresses: Array<{ type_label: string; line: string }>;
     };
+    sales: SaleHistoryRow[];
     salesAvailable: boolean;
+    canSales: boolean;
 };
 
 function Item({ label, value }: { label: string; value: string | null }) {
@@ -30,7 +33,7 @@ function Item({ label, value }: { label: string; value: string | null }) {
     );
 }
 
-export default function Show({ customer, salesAvailable }: Props) {
+export default function Show({ customer, sales, salesAvailable, canSales }: Props) {
     const { gestionalePath } = usePage<SharedProps>().props;
     const url = `${gestionalePath}/clienti/${customer.id}`;
     return (
@@ -84,12 +87,23 @@ export default function Show({ customer, salesAvailable }: Props) {
                 </Card>
             )}
 
-            <Card title="Storico vendite">
-                {salesAvailable ? null : (
-                    <EmptyState>
-                        Le pratiche di vendita arrivano con la Fase 6. Qui comparirà una riga per ogni vendita, con veicolo, data, stato e i documenti di quella pratica. I documenti non si
-                        caricano sul cliente.
-                    </EmptyState>
+            <Card
+                title="Storico vendite"
+                actions={
+                    canSales && !customer.archived_at ? (
+                        <Link href={`${gestionalePath}/pratiche/nuova?cliente=${customer.id}`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
+                            Nuova pratica
+                        </Link>
+                    ) : undefined
+                }
+            >
+                {salesAvailable && (
+                    <SaleHistory
+                        sales={sales}
+                        base={gestionalePath}
+                        show="vehicle"
+                        empty="Nessuna pratica di vendita. Gli allegati si caricano sulla singola pratica, mai sul cliente."
+                    />
                 )}
             </Card>
         </GestionaleLayout>

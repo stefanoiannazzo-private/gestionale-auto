@@ -1,8 +1,6 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Recupero degli eventi di outbox non consegnati (crash tra commit e accodamento, errori temporanei).
+Schedule::command('outbox:dispatch')->everyMinute()->withoutOverlapping();

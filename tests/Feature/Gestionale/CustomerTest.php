@@ -185,7 +185,7 @@ class CustomerTest extends TestCase
 
         $this->post($this->url(), $this->private());
         $id = DB::table('customers')->value('id');
-        $this->get($this->url("/{$id}"))->assertInertia(fn (AssertableInertia $p) => $p->component('Gestionale/Customers/Show')->where('salesAvailable', false)->where('sales', []));
+        $this->get($this->url("/{$id}"))->assertInertia(fn (AssertableInertia $p) => $p->component('Gestionale/Customers/Show')->where('salesAvailable', true)->where('sales', []));
     }
 
     public function test_pages_render(): void

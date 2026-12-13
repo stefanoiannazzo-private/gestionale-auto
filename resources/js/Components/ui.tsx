@@ -123,6 +123,7 @@ const statusStyles: Record<string, string> = {
     cancelled: 'bg-neutral-200 text-neutral-500 line-through',
     overdue: 'bg-red-100 text-red-800',
     estimate: 'bg-amber-100 text-amber-800',
+    confirmed: 'bg-green-100 text-green-800',
     actual: 'bg-neutral-100 text-neutral-700',
 };
 

@@ -73,6 +73,16 @@ class StockEntry extends Model
         return $this->hasMany(CostEntry::class)->orderBy('incurred_on')->orderBy('id');
     }
 
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class)->orderByDesc('id');
+    }
+
+    public function confirmedSale(): HasOne
+    {
+        return $this->hasOne(Sale::class)->where('status', 'confirmed');
+    }
+
     public function displayTitle(): string
     {
         return $this->title ?: ($this->vehicle?->name() ?: 'Veicolo senza titolo');

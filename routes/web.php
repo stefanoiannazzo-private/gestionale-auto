@@ -148,6 +148,26 @@ Route::middleware(['tenant.host', 'noindex'])
                 });
             });
 
+            Route::middleware('can:sales.manage')->prefix('pratiche')->name('sales.')->group(function () {
+                Route::get('/', [Gestionale\SaleController::class, 'index'])->name('index');
+                Route::get('nuova', [Gestionale\SaleController::class, 'create'])->name('create');
+                Route::post('/', [Gestionale\SaleController::class, 'store'])->name('store');
+                Route::whereNumber(['sale', 'document'])->scopeBindings()->group(function () {
+                    Route::get('{sale}', [Gestionale\SaleController::class, 'show'])->name('show');
+                    Route::get('{sale}/modifica', [Gestionale\SaleController::class, 'edit'])->name('edit');
+                    Route::put('{sale}', [Gestionale\SaleController::class, 'update'])->name('update');
+                    Route::post('{sale}/conferma', [Gestionale\SaleController::class, 'confirm'])->name('confirm');
+                    Route::post('{sale}/annulla-bozza', [Gestionale\SaleController::class, 'cancelDraft'])->name('cancel-draft');
+                    Route::middleware('can:sales.correct')->group(function () {
+                        Route::post('{sale}/rettifica', [Gestionale\SaleController::class, 'correct'])->name('correct');
+                        Route::post('{sale}/annulla', [Gestionale\SaleController::class, 'cancelConfirmed'])->name('cancel');
+                    });
+                    Route::post('{sale}/documenti', [Gestionale\SaleController::class, 'storeDocuments'])->name('documents.store');
+                    Route::get('{sale}/documenti/{document}', [Gestionale\SaleController::class, 'downloadDocument'])->name('documents.show');
+                    Route::delete('{sale}/documenti/{document}', [Gestionale\SaleController::class, 'destroyDocument'])->name('documents.destroy');
+                });
+            });
+
             Route::get('lavorazioni', [Gestionale\WorkOrderController::class, 'index'])->middleware('can:costs.manage')->name('works.index');
 
             Route::get('attivita', Gestionale\AuditController::class)->middleware('can:audit.view')->name('audit');
