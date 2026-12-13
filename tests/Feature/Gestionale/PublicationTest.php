@@ -9,6 +9,7 @@ use App\Models\Publication;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Outbox\OutboxDispatcher;
+use App\Services\Platform\TenantProvisioner;
 use App\Services\Publishing\ChannelRegistry;
 use App\Services\Publishing\Channels\SiteChannel;
 use App\Support\Tenancy\TenantCache;
@@ -293,5 +294,21 @@ class PublicationTest extends TestCase
         $this->post($this->tenantUrl($beta, "/gestionale/veicoli/{$entry}/canali/{$pub->id}/ritira"))->assertNotFound();
         $this->get($this->tenantUrl($beta, '/gestionale/pubblicazioni'))->assertInertia(fn (AssertableInertia $p) => $p->has('publications.data', 0));
         $this->assertSame('published', $pub->fresh()->state->value);
+    }
+
+    public function test_suspending_the_dealer_withdraws_portal_listings_but_keeps_site_for_reactivation(): void
+    {
+        $entry = $this->readyVehicle();
+        $this->publish($entry)->assertSessionHas('status');
+        $this->publish($entry, 'simulator')->assertSessionHas('status');
+        $this->assertSame('published', $this->pub($entry, 'simulator')->state->value);
+
+        $withdrawn = app(TenantProvisioner::class)->suspend($this->alfa->refresh(), 'Prova D-010');
+
+        $this->assertSame(1, $withdrawn);
+        $sim = $this->pub($entry, 'simulator');
+        $this->assertSame('removed', $sim->state->value);
+        $this->assertSame('Rivenditore sospeso', $sim->withdrawn_reason);
+        $this->assertSame('published', $this->pub($entry)->desired_state);
     }
 }

@@ -156,6 +156,23 @@ class PublicationService
         return $active->count();
     }
 
+    /**
+     * Rivenditore sospeso (D-010): ritiro da tutti i canali esterni. Il sito risponde già con la
+     * pagina di sospensione; le sue pubblicazioni restano per tornare online alla riattivazione.
+     * I portali non vengono ripubblicati in automatico: serve una nuova pubblicazione esplicita.
+     *
+     * @return int pubblicazioni ritirate
+     */
+    public function withdrawForSuspension(): int
+    {
+        $active = Publication::query()->where('channel', '<>', 'site')->where('desired_state', 'published')->get();
+        foreach ($active as $pub) {
+            $this->unpublish($pub, 'Rivenditore sospeso');
+        }
+
+        return $active->count();
+    }
+
     private function withdrawReason(StockEntry $entry): string
     {
         return match (true) {

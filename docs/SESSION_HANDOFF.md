@@ -13,7 +13,7 @@ Ultimo aggiornamento: 13/12/2026, F13.1 bacheca completata (in attesa del via de
 - Fase 7 completata tranne F7.4: importazione del documento di acquisto con caricamento multiplo privato, lettura in coda (testo PDF in locale, OCR configurabile spento), riconoscimento generico di telaio/targa/km/immatricolazione, revisione con anteprima e confronto con la scheda esistente, conferma esplicita (nuovo veicolo, nuovo ingresso, aggiornamento solo dei campi scelti), gestione di scansioni, PDF danneggiati, file doppi e OCR non disponibile. 140 test passano.
 - Fase 8 completata: pubblicazioni per ciclo e canale con prezzo base ereditato o specifico, stato desiderato/osservato e versioni, sincronizzazione via outbox con nuovi tentativi e diagnostica, canale sito interno con data di prima pubblicazione e invalidazione cache, ritiro automatico alla vendita, all'archiviazione o al ritorno in bozza, protezione dai job obsoleti, portali «non configurati», simulatore solo in sviluppo. Sezione «Pubblicazioni» e scheda veicolo › Canali. 152 test passano.
 - Fase 9 completata: sito pubblico per tenant (home, catalogo con filtri fissi su desktop e pannello su mobile, scheda con galleria e richiesta, Chi siamo, Contatti, Privacy, Cookie), 410 per veicoli non più disponibili, sitemap e robots per tenant, richieste salvate prima della notifica con antispam, pagina «Richieste dal sito» e logo/testi legali nelle impostazioni. 164 test passano.
-- Fasi 10–12 (portali) bloccate: mancano specifiche e accessi. F13.1 completata: bacheca con indicatori di stock, attività da fare, richieste, lavorazioni in ritardo, problemi di sincronizzazione, veicoli fermi da più tempo e dati economici solo con permesso. 167 test passano.
+- Fasi 10–12 (portali) bloccate: mancano specifiche e accessi. F13.1 completata: bacheca con indicatori di stock, attività da fare, richieste, lavorazioni in ritardo, problemi di sincronizzazione, veicoli fermi da più tempo e dati economici solo con permesso. 168 test passano.
 - Schermate desktop/mobile verificate con Chrome headless (anche superadmin dopo il login).
 - Non verificato: invio email reale (nessun SMTP configurato); verificato solo con `Mail::fake`.
 
@@ -31,7 +31,7 @@ Ultimo aggiornamento: 13/12/2026, F13.1 bacheca completata (in attesa del via de
 - Ogni nuovo job di tenant: `TenantAware` + `captureTenant()` nel costruttore.
 - Mai `Cache::` o `Storage::` diretti per dati di tenant: usare `TenantCache` e `TenantStorage`.
 - In produzione, per leggere le scansioni: installare `tesseract` (lingua `ita`) e `poppler-utils`, poi `IMPORT_OCR_DRIVER=tesseract`.
-- D-010 (annunci esterni alla sospensione del tenant): domanda posta al committente il 13/12/2026, proposta = ritiro. Oggi nessun annuncio esterno esiste e la sincronizzazione non pubblica per tenant sospesi.
+- D-010 decisa: alla sospensione del tenant gli annunci sui portali vengono ritirati (`PublicationService::withdrawForSuspension`); alla riattivazione vanno ripubblicati a mano.
 - Le email di avviso delle richieste partono in coda: in locale `MAIL_MAILER=log`, serve `queue:work`.
 - In locale `CHANNEL_SIMULATOR=true` mostra il portale simulato; un titolo con «ERRORE-SIM» fa fallire il simulatore per provare la diagnostica.
 

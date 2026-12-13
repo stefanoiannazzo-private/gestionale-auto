@@ -146,9 +146,10 @@ class TenantController extends Controller
     public function suspend(Request $request, Tenant $tenant, TenantProvisioner $provisioner): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
-        $provisioner->suspend($tenant, $data['reason']);
+        $withdrawn = $provisioner->suspend($tenant, $data['reason']);
 
-        return back()->with('status', 'Tenant sospeso. Sessioni degli utenti chiuse e sito non più consultabile.');
+        return back()->with('status', 'Tenant sospeso. Sessioni degli utenti chiuse e sito non più consultabile.'
+            .($withdrawn > 0 ? " Ritiro avviato per {$withdrawn} annunci sui portali." : ''));
     }
 
     public function reissueInvitation(Request $request, Tenant $tenant, int $user, InvitationService $invitations, TenantContext $context): RedirectResponse

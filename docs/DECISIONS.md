@@ -37,8 +37,8 @@ Veicolo fisico (`vehicles`) ≠ ciclo di stock (`stock_entries`, acquisto/costi/
 - Gestionale: sessioni database degli utenti eliminate alla sospensione; ogni richiesta successiva (anche con sessione ancora valida) riceve 503 e logout; nuovi accessi rifiutati.
 - Sito pubblico: 503 «temporaneamente non disponibile», `noindex`, `Retry-After`, nessun dato del rivenditore o dei veicoli, anche su URL diretti.
 - Job: rimandati di un'ora finché il tenant resta sospeso (non persi); i job marcati `runWhenTenantSuspended` (es. ritiro annunci, Fase 8) vengono eseguiti.
-- Annunci esterni: **da decidere con COMETOWEB prima della Fase 8**: proposta di default = ritiro degli annunci dai portali alla sospensione, per non lasciare online mezzi non più gestiti. Fino ad allora nessun annuncio esterno esiste.
-- Riattivazione: il sito torna visibile; gli utenti rientrano con le proprie credenziali.
+- Annunci esterni: **deciso dal committente il 13/12/2026: ritiro**. Alla sospensione tutte le pubblicazioni sui canali diversi dal sito passano a «da ritirare» (motivo «Rivenditore sospeso») nella stessa transazione, con eventi outbox. Le pubblicazioni del sito restano, perché il sito è già bloccato dal 503.
+- Riattivazione: il sito torna visibile; gli utenti rientrano con le proprie credenziali. Gli annunci sui portali non tornano online da soli: vanno ripubblicati in modo esplicito.
 
 ## D-011 — Tenant «pending» invisibile
 Un tenant creato ma non attivato non risolve nessun host (404), così si possono preparare domini e admin prima del go-live.

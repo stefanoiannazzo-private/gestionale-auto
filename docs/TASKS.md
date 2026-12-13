@@ -89,7 +89,7 @@ Stati: `todo`, `in_progress`, `done`, `blocked`. Un'integrazione esterna non ver
 | F8.4 | Eventi di vendita e protezione da job obsoleti | F8.2, F6.3 | done |
 | F8.5 | Adattatori esterni «non configurati» + simulatore solo dev/test | F8.2 | done |
 
-Decisione D-010 sugli annunci esterni dei tenant sospesi: chiesta al committente; la sincronizzazione già non pubblica nulla per un tenant sospeso.
+Decisione D-010 sugli annunci esterni dei tenant sospesi: ritiro alla sospensione (deciso il 13/12/2026, implementato e testato).
 
 ## Fase 9 — Sito pubblico
 

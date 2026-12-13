@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\TenantDomain;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Publishing\PublicationService;
 use App\Services\Vehicles\MakeCatalog;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -88,9 +89,9 @@ class TenantProvisioner
         $this->audit->log('tenant.activated', $tenant, [], $tenant->getKey());
     }
 
-    public function suspend(Tenant $tenant, string $reason): void
+    public function suspend(Tenant $tenant, string $reason): int
     {
-        DB::transaction(function () use ($tenant, $reason) {
+        return DB::transaction(function () use ($tenant, $reason) {
             $tenant->status = TenantStatus::Suspended;
             $tenant->suspended_at = now();
             $tenant->suspension_reason = $reason;
@@ -104,6 +105,9 @@ class TenantProvisioner
             }
 
             $this->audit->log('tenant.suspended', $tenant, ['reason' => $reason], $tenant->getKey());
+
+            // D-010: annunci ritirati dai portali esterni nella stessa transazione (eventi outbox).
+            return $this->context->run($tenant, fn () => app(PublicationService::class)->withdrawForSuspension());
         });
     }
 }
