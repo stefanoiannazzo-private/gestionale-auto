@@ -52,6 +52,22 @@ class HostResolutionTest extends TestCase
         $this->actingAs($admin, 'platform')->get($this->tenantUrl($tenant, '/admin/tenants'))->assertNotFound();
     }
 
+    public function test_superadmin_area_can_live_under_admin_on_an_allowed_tenant_domain(): void
+    {
+        $tenant = $this->makeTenant('alfa');
+        $altro = $this->makeTenant('beta');
+        $admin = $this->makeSuperadmin();
+        config(['platform.admin_path_hosts' => ['alfa.piattaforma.test']]);
+
+        $this->get($this->tenantUrl($tenant, '/admin/login'))->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $this->actingAs($admin, 'platform')->get($this->tenantUrl($tenant, '/admin/tenants'))->assertOk();
+        // Il resto del dominio resta il sito del tenant; gli altri domini tenant non espongono /admin.
+        $this->get($this->tenantUrl($tenant, '/'))->assertOk()->assertSee($tenant->name);
+        $this->get($this->tenantUrl($altro, '/admin/login'))->assertNotFound();
+        // Un superadmin non diventa utente del gestionale del tenant.
+        $this->get($this->tenantUrl($tenant, '/gestionale'))->assertRedirect();
+    }
+
     public function test_gestionale_is_not_reachable_from_central_host(): void
     {
         $this->get(self::CENTRAL.'/gestionale/login')->assertNotFound();

@@ -13,6 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Primo middleware globale. Determina l'area dall'host della richiesta:
  * - host centrale (PLATFORM_CENTRAL_HOSTS) => area "central", nessun tenant, guard "platform";
+ * - /admin su un host di PLATFORM_ADMIN_PATH_HOSTS => area "central" anche se l'host è di un tenant;
  * - host registrato e verificato di un tenant non "pending" => area "tenant", contesto impostato;
  * - host secondario verificato => 301 verso il dominio principale del tenant (solo GET/HEAD);
  * - qualsiasi altro host => 404, senza dettagli.
@@ -37,7 +38,8 @@ class ResolveTenantFromHost
             return $next($request);
         }
 
-        if (in_array($host, config('platform.central_hosts'), true)) {
+        $adminPath = $request->is('admin', 'admin/*') && in_array($host, config('platform.admin_path_hosts'), true);
+        if ($adminPath || in_array($host, config('platform.central_hosts'), true)) {
             $request->attributes->set(self::AREA, 'central');
             Auth::shouldUse('platform');
 

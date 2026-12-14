@@ -11,6 +11,15 @@ return [
     ))),
 
     /*
+     * Domini tenant su cui l'area superadmin risponde anche al percorso /admin (es. hosting condiviso
+     * senza un sottodominio dedicato con certificato). Su questi host /admin non vede mai il tenant.
+     */
+    'admin_path_hosts' => array_values(array_filter(array_map(
+        fn (string $host) => strtolower(trim($host)),
+        explode(',', (string) env('PLATFORM_ADMIN_PATH_HOSTS', ''))
+    ))),
+
+    /*
      * Dominio base per i sottodomini della piattaforma (es. alfa.<base>).
      */
     'base_domain' => strtolower((string) env('PLATFORM_BASE_DOMAIN', 'localhost')),

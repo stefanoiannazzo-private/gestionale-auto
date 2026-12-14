@@ -6,9 +6,9 @@ Per un server dedicato (VPS) vale invece `docs/PUBBLICAZIONE_VPS.md`.
 
 | Dato | Valore |
 |---|---|
-| Dominio del sito | `davidegallogarage.it` (e `www.davidegallogarage.it`) |
-| Area superadmin | `piattaforma.davidegallogarage.it` (`admin.` è riservato da Aruba al rimando al pannello) |
-| Gestionale | `https://davidegallogarage.it/gestionale` |
+| Dominio del sito | `www.davidegallogarage.it` (Aruba reindirizza `davidegallogarage.it` su `www`) |
+| Area superadmin | `https://www.davidegallogarage.it/admin` (`PLATFORM_ADMIN_PATH_HOSTS`; nessun sottodominio né certificato in più) |
+| Gestionale | `https://www.davidegallogarage.it/gestionale` |
 | FTP | `ftp.davidegallogarage.it`, porta 21, cartella `/` |
 | PHP | 8.3 |
 
@@ -38,9 +38,10 @@ Se nella radice c'è la pagina di cortesia di Aruba (`index.html`), l'installato
    La password è quella impostata in Aruba (link "Non ricordi la password?" nella stessa pagina).
 2. **Casella email** `noreply@davidegallogarage.it` per inviti e notifiche (facoltativa all'inizio: senza password
    le email vengono solo scritte nel log).
-3. **Terzo livello** `piattaforma.davidegallogarage.it`: Gestione DNS › record CNAME `piattaforma` → `davidegallogarage.it`
-   (fatto il 14/12/2026). `admin` non si usa: Aruba lo tiene come CNAME verso `admin.redirect.aruba.it`.
-4. **Certificato SSL**: DV di Aruba già installato (wildcard secondo Aruba, scadenza 30/06/2027). Il sito forza https.
+3. **Nessun sottodominio**: l'area superadmin è `www.davidegallogarage.it/admin`. `admin.<dominio>` è riservato da Aruba
+   (CNAME verso `admin.redirect.aruba.it`) e il certificato incluso copre solo dominio e `www` (verificato il 14/12/2026:
+   `piattaforma.` creato nei DNS ma senza certificato, il record può essere rimosso).
+4. **Certificato SSL**: DV di Aruba già installato (scadenza 30/06/2027). Il proxy di Aruba forza https e `www`.
 5. Verifica la **versione di MySQL** indicata nel pannello: servono MySQL 8.0 o MariaDB 10.6 o successivi.
    La diagnosi del primo rilascio la riporta comunque.
 
@@ -72,7 +73,7 @@ Repository › Settings › Secrets and variables › Actions › **New reposito
 | `SUPERADMIN_PASSWORD` | almeno 14 caratteri, maiuscole, minuscole e numeri (solo primo rilascio) |
 
 Variabili facoltative (stessa pagina, scheda **Variables**): `SITE_DOMAIN` (predefinito `davidegallogarage.it`),
-`CENTRAL_HOST` (predefinito `piattaforma.<dominio>`),
+`CENTRAL_HOST` (facoltativo: host dedicato all'area superadmin, serve un certificato),
 `FTP_HOST` (predefinito `ftp.<dominio>`), `MAIL_USERNAME` (predefinito `noreply@<dominio>`), `TRUSTED_PROXIES`
 (vedi diagnosi), `ARUBA_ATTIVO` (vedi punto 6).
 
@@ -89,14 +90,16 @@ aggiornare il segreto e rilanciare il rilascio.
    - `storage_writable: true`;
    - `limits`: se `upload_max_filesize` è ancora `2M`, l'hosting ignora `.user.ini` e va alzato dal pannello Aruba (PHP › impostazioni);
    - `https_detected`: se `false`, Aruba passa da un proxy: impostare la variabile `TRUSTED_PROXIES` a `*` e rilanciare.
+   - Il workflow rileva da solo l'indirizzo effettivo (`www.`) e la cartella FTP del sito (`www.<dominio>/`).
 4. Dopo il primo rilascio i segreti `SUPERADMIN_*` possono essere cancellati.
 
 ## 5. Attivazione del rivenditore
 
-1. Accedi a `https://piattaforma.davidegallogarage.it/admin` con il superadmin.
-2. Crea il rivenditore Davide Gallo Garage con dominio personalizzato `davidegallogarage.it`; aggiungi `www.davidegallogarage.it`.
-3. Su entrambi i domini: **Segna verificato**; su `davidegallogarage.it`: **Rendi principale** (`www` reindirizza al principale).
-4. **Attiva** il rivenditore e invia l'invito al titolare: il link porta a `https://davidegallogarage.it/gestionale/invito/...`.
+1. Accedi a `https://www.davidegallogarage.it/admin` con il superadmin.
+2. Crea il rivenditore Davide Gallo Garage con dominio personalizzato `www.davidegallogarage.it`; aggiungi anche `davidegallogarage.it`.
+3. Su entrambi i domini: **Segna verificato**; su `www.davidegallogarage.it`: **Rendi principale**. Il principale deve essere
+   `www`, perché il proxy di Aruba manda già il dominio nudo su `www` (con il principale invertito si creerebbe un giro infinito).
+4. **Attiva** il rivenditore e invia l'invito al titolare: il link porta a `https://www.davidegallogarage.it/gestionale/invito/...`.
 
 ## 6. Attività periodiche
 

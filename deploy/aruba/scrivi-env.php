@@ -5,8 +5,11 @@
 
 $domain = getenv('DOMAIN') ?: 'davidegallogarage.it';
 $mailUser = getenv('MAIL_USERNAME') ?: 'noreply@'.$domain;
-// Area superadmin: su Aruba "admin.<dominio>" è riservato al rimando al pannello Aruba.
-$central = getenv('CENTRAL_HOST') ?: 'piattaforma.'.$domain;
+// Indirizzo effettivo del sito (Aruba reindirizza il dominio su www.): ci passano asset e area superadmin.
+$siteUrl = rtrim(getenv('ASSET_URL') ?: 'https://www.'.$domain, '/');
+$siteHost = (string) parse_url($siteUrl, PHP_URL_HOST);
+// Area superadmin su <sito>/admin; un host dedicato (CENTRAL_HOST) resta possibile se ha un certificato.
+$central = (string) getenv('CENTRAL_HOST');
 $mailPassword = (string) getenv('MAIL_PASSWORD');
 
 $values = [
@@ -14,9 +17,8 @@ $values = [
     'APP_ENV' => 'production',
     'APP_KEY' => getenv('APP_KEY'),
     'APP_DEBUG' => 'false',
-    'APP_URL' => 'https://'.$central,
-    // Indirizzo effettivo del sito (Aruba può reindirizzare il dominio su www.): gli asset non devono passare da un 301.
-    'ASSET_URL' => getenv('ASSET_URL') ?: 'https://'.$domain,
+    'APP_URL' => $central !== '' ? 'https://'.$central : $siteUrl,
+    'ASSET_URL' => $siteUrl,
     'APP_LOCALE' => 'it',
     'APP_FALLBACK_LOCALE' => 'it',
     'LOG_CHANNEL' => 'daily',
@@ -45,6 +47,7 @@ $values = [
     'MAIL_FROM_ADDRESS' => $mailUser,
     'MAIL_FROM_NAME' => 'Gestionale Auto',
     'PLATFORM_CENTRAL_HOSTS' => $central,
+    'PLATFORM_ADMIN_PATH_HOSTS' => $siteHost,
     'PLATFORM_BASE_DOMAIN' => $domain,
     'PLATFORM_GESTIONALE_PATH' => 'gestionale',
     'TRUSTED_PROXIES' => (string) getenv('TRUSTED_PROXIES'),
