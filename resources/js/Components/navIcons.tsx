@@ -125,6 +125,14 @@ const PATHS: Record<string, ReactNode> = {
             <path d="M4 17h16" />
         </>
     ),
+    install: (
+        <>
+            <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+            <path d="M12 7v7.5" />
+            <path d="m9 11.5 3 3 3-3" />
+            <path d="M10.5 18.5h3" />
+        </>
+    ),
     close: (
         <>
             <path d="M6 6l12 12" />

@@ -18,6 +18,17 @@
                 if ('serviceWorker' in navigator) {
                     window.addEventListener('load', () => navigator.serviceWorker.register('{{ $pwaBase }}/sw.js', { scope: '{{ $pwaBase }}/' }).catch(() => {}));
                 }
+                // L'invito del browser arriva presto: lo teniamo da parte per il nostro pulsante «Installa app».
+                window.addEventListener('beforeinstallprompt', (e) => {
+                    e.preventDefault();
+                    window.__installPrompt = e;
+                    window.dispatchEvent(new Event('install-prompt-ready'));
+                });
+                window.addEventListener('appinstalled', () => {
+                    window.__installPrompt = null;
+                    window.__appInstalled = true;
+                    window.dispatchEvent(new Event('install-done'));
+                });
             </script>
         @endif
         @viteReactRefresh

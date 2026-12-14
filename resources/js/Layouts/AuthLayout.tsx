@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Flash from '../Components/Flash';
 
-export default function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+export default function AuthLayout({ title, subtitle, children, after }: { title: string; subtitle?: string; children: ReactNode; after?: ReactNode }) {
     return (
         <main className="flex min-h-screen items-center justify-center px-4 py-12">
             <div className="w-full max-w-md space-y-6">
@@ -11,6 +11,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
                 </div>
                 <Flash />
                 <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">{children}</div>
+                {after}
             </div>
         </main>
     );

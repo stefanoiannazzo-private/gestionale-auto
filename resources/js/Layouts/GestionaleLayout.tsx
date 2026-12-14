@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import Flash from '../Components/Flash';
+import { InstallBanner, openInstallBanner, useCanInstall } from '../Components/InstallBanner';
 import { UpdateBanner } from '../Components/UpdateBanner';
 import { NavIcon } from '../Components/navIcons';
 import { cx } from '../Components/ui';
@@ -227,6 +228,7 @@ function MobileNav() {
         .slice(0, 3);
     const quick = QUICK.filter((q) => can.includes(q.permission));
     const close = () => setSheet(null);
+    const canInstall = useCanInstall();
 
     useEffect(() => {
         if (!sheet) return;
@@ -284,6 +286,16 @@ function MobileNav() {
                                 <p className="mb-3 mt-6 text-xs font-semibold uppercase tracking-widest text-neutral-500">Account</p>
                                 <div className="grid grid-cols-4 gap-x-2 gap-y-4">
                                     <Tile href={`${gestionalePath}/profilo`} icon="user" label="Profilo" active={url.startsWith(`${gestionalePath}/profilo`)} onClick={close} />
+                                    {canInstall && (
+                                        <Tile
+                                            icon="install"
+                                            label="Installa l'app"
+                                            onClick={() => {
+                                                close();
+                                                openInstallBanner();
+                                            }}
+                                        />
+                                    )}
                                     <Tile icon="logout" label="Esci" onClick={() => router.post(`${gestionalePath}/logout`)} />
                                 </div>
                             </>
@@ -338,6 +350,19 @@ function MobileNav() {
     );
 }
 
+function SidebarInstall() {
+    const canInstall = useCanInstall();
+    if (!canInstall) return null;
+    return (
+        <div className="border-t border-neutral-200 p-3">
+            <button type="button" onClick={openInstallBanner} className="flex w-full items-center gap-2 rounded-lg bg-brand-50 px-3 py-2.5 text-sm font-semibold text-brand-800 hover:bg-brand-100">
+                <NavIcon name="install" className="h-5 w-5" />
+                Installa l'app
+            </button>
+        </div>
+    );
+}
+
 export default function GestionaleLayout({ children, title, actions }: { children: ReactNode; title: string; actions?: ReactNode }) {
     const { auth, tenant, gestionalePath, support } = usePage<SharedProps>().props;
     return (
@@ -376,11 +401,12 @@ export default function GestionaleLayout({ children, title, actions }: { childre
                         <div className="flex-1 px-2 py-4">
                             <Nav />
                         </div>
+                        <SidebarInstall />
                     </div>
                 </aside>
 
                 <div className="min-w-0 overflow-x-clip">
-                    <UpdateBanner url={`${gestionalePath}/versione`} />
+                    <UpdateBanner url={`${gestionalePath}/versione`} offsetTop={!!support} />
                     <header className={cx('sticky z-30 border-b border-neutral-200 bg-white/95 backdrop-blur', support ? 'top-12' : 'top-0')}>
                         <div className="flex items-center justify-between gap-4 px-4 py-3">
                             <span className="truncate font-semibold lg:hidden">{tenant?.name}</span>
@@ -416,6 +442,7 @@ export default function GestionaleLayout({ children, title, actions }: { childre
                 </div>
                 <MobileNav />
             </div>
+            <InstallBanner />
         </>
     );
 }

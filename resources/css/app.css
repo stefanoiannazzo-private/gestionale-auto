@@ -31,3 +31,13 @@
         font-size: 16px !important;
     }
 }
+
+/* Avvisi che scendono dall'alto (aggiornamenti) o salgono dal basso (installa l'app) */
+@keyframes scendi {
+    from { transform: translateY(-120%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+@keyframes sali {
+    from { transform: translateY(40%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
