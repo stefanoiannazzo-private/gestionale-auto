@@ -15,7 +15,8 @@ $values = [
     'APP_KEY' => getenv('APP_KEY'),
     'APP_DEBUG' => 'false',
     'APP_URL' => 'https://'.$central,
-    'ASSET_URL' => 'https://'.$domain,
+    // Indirizzo effettivo del sito (Aruba può reindirizzare il dominio su www.): gli asset non devono passare da un 301.
+    'ASSET_URL' => getenv('ASSET_URL') ?: 'https://'.$domain,
     'APP_LOCALE' => 'it',
     'APP_FALLBACK_LOCALE' => 'it',
     'LOG_CHANNEL' => 'daily',

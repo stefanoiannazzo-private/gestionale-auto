@@ -64,6 +64,18 @@ jobs:
           deploy/aruba/archivio.sh "$RUNNER_TEMP/dist" "$RUNNER_TEMP/_rilascio.zip"
           echo "Versione: $(git log --oneline -1)"
 
+      - name: Indirizzo del sito (Aruba può reindirizzare il dominio su www)
+        id: base
+        run: |
+          for h in "$DOMAIN" "www.$DOMAIN" "piattaforma.$DOMAIN"; do
+            echo "== https://$h/"; curl -sS -o /dev/null -D - --max-time 20 "https://$h/" | grep -iE '^(HTTP|location|server)' || true
+          done
+          final=$(curl -sS -o /dev/null -L --max-redirs 5 --max-time 20 -w '%{url_effective}' "https://$DOMAIN/")
+          host=$(echo "$final" | sed -E 's#^https?://([^/]+).*#\1#')
+          case "$host" in "$DOMAIN"|*."$DOMAIN") ;; *) echo "::error::Reindirizzamento inatteso verso $host"; exit 1;; esac
+          echo "Indirizzo usato: https://$host"
+          echo "url=https://$host" >> "$GITHUB_OUTPUT"
+
       - name: Configurazione (.env) dai segreti
         env:
           APP_KEY: ${{ secrets.APP_KEY }}
@@ -75,6 +87,7 @@ jobs:
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           MAIL_USERNAME: ${{ vars.MAIL_USERNAME }}
           CENTRAL_HOST: ${{ vars.CENTRAL_HOST }}
+          ASSET_URL: ${{ steps.base.outputs.url }}
           TRUSTED_PROXIES: ${{ vars.TRUSTED_PROXIES }}
         run: |
           for v in APP_KEY SYSTEM_TOKEN DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
@@ -139,7 +152,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.SYSTEM_TOKEN }}
         run: |
-          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -w '\n%{http_code}' "https://$DOMAIN/_installa.php")
+          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -w '\n%{http_code}' "${{ steps.base.outputs.url }}/_installa.php")
           echo "$out" | head -n -1
           [ "$(echo "$out" | tail -n1)" = 200 ] || { echo "::error::Installazione non riuscita"; exit 1; }
 
@@ -147,7 +160,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.SYSTEM_TOKEN }}
         run: |
-          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "https://$DOMAIN/_sistema/aggiorna")
+          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "${{ steps.base.outputs.url }}/_sistema/aggiorna")
           echo "$out" | head -n -1
           [ "$(echo "$out" | tail -n1)" = 200 ] || { echo "::error::Aggiornamento non riuscito"; exit 1; }
 
@@ -161,4 +174,4 @@ jobs:
           [ -n "$EMAIL" ] && [ -n "$PASSWORD" ] || { echo "::error::Mancano SUPERADMIN_EMAIL o SUPERADMIN_PASSWORD"; exit 1; }
           curl -sS --max-time 60 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' \
             --data-urlencode "email=$EMAIL" --data-urlencode "name=Superadmin" --data-urlencode "password=$PASSWORD" \
-            "https://$DOMAIN/_sistema/primo-superadmin"
+            "${{ steps.base.outputs.url }}/_sistema/primo-superadmin"
