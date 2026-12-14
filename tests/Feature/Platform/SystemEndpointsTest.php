@@ -3,6 +3,7 @@
 namespace Tests\Feature\Platform;
 
 use App\Models\PlatformAdmin;
+use App\Support\SystemErrors;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,5 +57,18 @@ class SystemEndpointsTest extends TestCase
         config(['platform.system_token' => self::TOKEN]);
         $this->postJson('http://sconosciuto.test/_sistema/attivita', ['token' => self::TOKEN])->assertOk();
         $this->postJson('http://sconosciuto.test/_sistema/attivita', ['token' => 'sbagliata'])->assertNotFound();
+    }
+
+    public function test_system_errors_are_described_without_configuration_data(): void
+    {
+        config(['database.connections.mysql.host' => 'db-segreto.esempio.test', 'database.connections.mysql.username' => 'utente_segreto']);
+        $pdo = new \PDOException("SQLSTATE[HY000] [1045] Access denied for user 'utente_segreto'@'10.1.2.3'");
+        $pdo->errorInfo = ['HY000', 1045, 'Access denied'];
+        $this->assertSame('Database: utente o password del database errati (segreti DB_USERNAME / DB_PASSWORD)', SystemErrors::describe($pdo));
+
+        $other = SystemErrors::describe(new \RuntimeException('Errore su db-segreto.esempio.test da 10.1.2.3 in '.base_path('x.php')));
+        $this->assertStringNotContainsString('db-segreto', $other);
+        $this->assertStringNotContainsString('10.1.2.3', $other);
+        $this->assertStringNotContainsString(base_path(), $other);
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureTenantUser;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoIndex;
 use App\Http\Middleware\ResolveTenantFromHost;
+use App\Support\SystemErrors;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,6 +15,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -57,4 +60,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // Indirizzi di sistema (hosting senza SSH): il workflow deve poter leggere la causa di un errore,
+        // ma il log di GitHub può essere pubblico: niente host, utenti, nomi di database o percorsi.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if (! $request->is('_sistema/*') || $e instanceof HttpExceptionInterface
+                || $e instanceof ValidationException) {
+                return null;
+            }
+
+            return response()->json(['ok' => false, 'error' => SystemErrors::describe($e)], 500);
+        });
     })->create();
