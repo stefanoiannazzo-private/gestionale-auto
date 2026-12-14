@@ -2,7 +2,8 @@
 
 @php
     $active = count(array_diff_key($filters, ['ordina' => 1, 'tipo' => 1]));
-    $input = 'mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm';
+    $input = 'mt-0.5 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm lg:py-1.5';
+    $pair = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm lg:py-1.5';
 @endphp
 
 @section('content')
@@ -11,15 +12,16 @@
 
         <div class="mt-6 lg:grid lg:grid-cols-[280px_1fr] lg:gap-8">
             {{-- Filtri: colonna fissa sotto l'header su desktop, pannello a schermo intero su mobile --}}
-            <aside id="filters-panel" class="max-lg:hidden max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:flex max-lg:flex-col max-lg:bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto lg:rounded-xl lg:border lg:border-neutral-200 lg:bg-neutral-50" aria-labelledby="filters-title" role="region">
-                <div class="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
+            <aside id="filters-panel" class="max-lg:hidden max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:flex max-lg:flex-col max-lg:bg-white lg:sticky lg:top-20 lg:flex lg:max-h-[calc(100vh-6rem)] lg:flex-col lg:self-start lg:overflow-hidden lg:rounded-xl lg:border lg:border-neutral-200 lg:bg-neutral-50" aria-labelledby="filters-title" role="region">
+                <div class="flex items-center justify-between border-b border-neutral-200 px-4 py-3 lg:py-2.5">
                     <h2 id="filters-title" tabindex="-1" class="font-bold">Filtri</h2>
                     @if ($active > 0)
                         <a href="{{ route('site.vehicles.index', array_filter(['tipo' => $filters['tipo'] ?? null])) }}" class="text-sm font-semibold text-brand-700 hover:underline">Azzera</a>
                     @endif
                     <button type="button" class="rounded-md border border-neutral-300 px-3 py-1 text-sm lg:hidden" data-filters-close>Chiudi</button>
                 </div>
-                <form id="filters" action="{{ route('site.vehicles.index') }}" method="GET" data-filters class="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+                <form id="filters" action="{{ route('site.vehicles.index') }}" method="GET" data-filters class="flex min-h-0 flex-1 flex-col">
+                    <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 lg:space-y-2.5 lg:py-3">
                     @if (isset($filters['ordina']))
                         <input type="hidden" name="ordina" value="{{ $filters['ordina'] }}">
                     @endif
@@ -29,7 +31,7 @@
                             @foreach (['' => 'Tutti', 'auto' => 'Auto', 'moto' => 'Moto'] as $val => $lbl)
                                 <label class="cursor-pointer">
                                     <input type="radio" name="tipo" value="{{ $val }}" class="peer sr-only" @checked(($filters['tipo'] ?? '') === $val)>
-                                    <span class="block rounded-md px-2 py-1.5 text-center font-medium peer-checked:bg-white peer-checked:shadow peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-brand-700">{{ $lbl }}</span>
+                                    <span class="block rounded-md px-2 py-1.5 lg:py-1 text-center font-medium peer-checked:bg-white peer-checked:shadow peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-brand-700">{{ $lbl }}</span>
                                 </label>
                             @endforeach
                         </div>
@@ -54,22 +56,23 @@
                     </div>
                     <fieldset>
                         <legend class="text-sm font-semibold">Prezzo (€)</legend>
-                        <div class="grid grid-cols-2 gap-2">
-                            <label class="text-xs text-neutral-600">da<input type="number" inputmode="numeric" min="0" step="500" name="prezzo_da" value="{{ $filters['prezzo_da'] ?? '' }}" class="{{ $input }}"></label>
-                            <label class="text-xs text-neutral-600">a<input type="number" inputmode="numeric" min="0" step="500" name="prezzo_a" value="{{ $filters['prezzo_a'] ?? '' }}" class="{{ $input }}"></label>
+                        <div class="mt-0.5 grid grid-cols-2 gap-2">
+                            <label><span class="sr-only">da</span><input type="number" inputmode="numeric" min="0" step="500" name="prezzo_da" value="{{ $filters['prezzo_da'] ?? '' }}" placeholder="da" class="{{ $pair }}"></label>
+                            <label><span class="sr-only">a</span><input type="number" inputmode="numeric" min="0" step="500" name="prezzo_a" value="{{ $filters['prezzo_a'] ?? '' }}" placeholder="a" class="{{ $pair }}"></label>
                         </div>
                     </fieldset>
                     <fieldset>
                         <legend class="text-sm font-semibold">Anno</legend>
-                        <div class="grid grid-cols-2 gap-2">
-                            <label class="text-xs text-neutral-600">da<input type="number" inputmode="numeric" min="1900" max="2100" name="anno_da" value="{{ $filters['anno_da'] ?? '' }}" class="{{ $input }}"></label>
-                            <label class="text-xs text-neutral-600">a<input type="number" inputmode="numeric" min="1900" max="2100" name="anno_a" value="{{ $filters['anno_a'] ?? '' }}" class="{{ $input }}"></label>
+                        <div class="mt-0.5 grid grid-cols-2 gap-2">
+                            <label><span class="sr-only">da</span><input type="number" inputmode="numeric" min="1900" max="2100" name="anno_da" value="{{ $filters['anno_da'] ?? '' }}" placeholder="da" class="{{ $pair }}"></label>
+                            <label><span class="sr-only">a</span><input type="number" inputmode="numeric" min="1900" max="2100" name="anno_a" value="{{ $filters['anno_a'] ?? '' }}" placeholder="a" class="{{ $pair }}"></label>
                         </div>
                     </fieldset>
                     <div>
                         <label for="f-km" class="text-sm font-semibold">Chilometri fino a</label>
                         <input id="f-km" type="number" inputmode="numeric" min="0" step="5000" name="km_max" value="{{ $filters['km_max'] ?? '' }}" class="{{ $input }}">
                     </div>
+                    <div class="space-y-4 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
                     @if (count($facets['fuels']) > 0)
                         <div>
                             <label for="f-fuel" class="text-sm font-semibold">Alimentazione</label>
@@ -92,16 +95,21 @@
                             </select>
                         </div>
                     @endif
+                    </div>
                     @if ($facets['has_displacement'])
                         <fieldset>
                             <legend class="text-sm font-semibold">Cilindrata (cm³)</legend>
-                            <div class="grid grid-cols-2 gap-2">
-                                <label class="text-xs text-neutral-600">da<input type="number" inputmode="numeric" min="0" step="100" name="cc_da" value="{{ $filters['cc_da'] ?? '' }}" class="{{ $input }}"></label>
-                                <label class="text-xs text-neutral-600">a<input type="number" inputmode="numeric" min="0" step="100" name="cc_a" value="{{ $filters['cc_a'] ?? '' }}" class="{{ $input }}"></label>
+                            <div class="mt-0.5 grid grid-cols-2 gap-2">
+                                <label><span class="sr-only">da</span><input type="number" inputmode="numeric" min="0" step="100" name="cc_da" value="{{ $filters['cc_da'] ?? '' }}" placeholder="da" class="{{ $pair }}"></label>
+                                <label><span class="sr-only">a</span><input type="number" inputmode="numeric" min="0" step="100" name="cc_a" value="{{ $filters['cc_a'] ?? '' }}" placeholder="a" class="{{ $pair }}"></label>
                             </div>
                         </fieldset>
                     @endif
-                    <button type="submit" class="w-full rounded-lg bg-brand-700 px-4 py-2.5 font-bold text-white hover:bg-brand-800">Mostra risultati</button>
+                    </div>
+                    {{-- Il pulsante resta sempre visibile in fondo al pannello --}}
+                    <div class="border-t border-neutral-200 bg-white px-4 py-3 lg:bg-neutral-50">
+                        <button type="submit" class="w-full rounded-lg bg-brand-700 px-4 py-2.5 font-bold text-white hover:bg-brand-800 lg:py-2">Mostra risultati</button>
+                    </div>
                 </form>
             </aside>
 
