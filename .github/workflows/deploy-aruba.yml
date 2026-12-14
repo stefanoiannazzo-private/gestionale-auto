@@ -93,6 +93,10 @@ jobs:
       - name: Caricamento via FTP
         env:
           FTP_HOST: ${{ vars.FTP_HOST || format('ftp.{0}', vars.SITE_DOMAIN || 'davidegallogarage.it') }}
+          # Il certificato FTP di Aruba è condiviso e non riporta ftp.<dominio>: si accetta solo questo
+          # certificato preciso (impronta SHA-1). Se Aruba lo rinnova il caricamento si ferma con l'impronta nuova:
+          # aggiornare la variabile FTP_CERT_FINGERPRINT dopo averla verificata.
+          FTP_CERT_FINGERPRINT: ${{ vars.FTP_CERT_FINGERPRINT || 'A5:25:95:FD:B0:77:AC:F8:8E:24:37:CE:3A:C9:E7:97:42:F5:99:C0' }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
@@ -102,7 +106,9 @@ jobs:
           # La password passa da LFTP_PASSWORD (--env-password), mai sulla riga di comando.
           # Comandi in un file: niente virgolette (lftp le terrebbe nei nomi), percorsi senza spazi.
           cat > "$RUNNER_TEMP/ftp.lftp" <<LFTP
-          set ftp:ssl-allow true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate/$FTP_CERT_FINGERPRINT no
           set net:max-retries 3
           set net:timeout 30
           set ftp:passive-mode true
@@ -114,6 +120,7 @@ jobs:
           put -O laravel $RUNNER_TEMP/_rilascio.zip -o _rilascio.zip
           bye
           LFTP
+          echo | openssl s_client -starttls ftp -connect "$FTP_HOST:21" 2>/dev/null | openssl x509 -noout -subject -enddate -fingerprint -sha1 || true
           lftp -f "$RUNNER_TEMP/ftp.lftp"
 
       - name: Installazione sul server
