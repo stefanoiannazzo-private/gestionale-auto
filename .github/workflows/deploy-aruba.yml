@@ -80,7 +80,12 @@ jobs:
           for v in APP_KEY SYSTEM_TOKEN DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do
             [ -n "${!v}" ] || { echo "::error::Manca il segreto $v"; exit 1; }
           done
-          [[ "$APP_KEY" == base64:* ]] || { echo "::error::APP_KEY deve iniziare con base64:"; exit 1; }
+          APP_KEY="${APP_KEY#APP_KEY=}"; APP_KEY="$(printf '%s' "$APP_KEY" | tr -d '[:space:]')"
+          # Accetta anche la sola parte base64 (senza il prefisso "base64:")
+          [[ "$APP_KEY" == base64:* ]] || APP_KEY="base64:$APP_KEY"
+          [ "$(printf '%s' "${APP_KEY#base64:}" | base64 -d 2>/dev/null | wc -c)" -eq 32 ] || { echo "::error::APP_KEY non valida: servono 32 byte in base64"; exit 1; }
+          [[ "$SYSTEM_TOKEN" =~ ^[A-Za-z0-9]+$ ]] || { echo "::error::SYSTEM_TOKEN deve contenere solo lettere e numeri"; exit 1; }
+          export APP_KEY
           [ ${#SYSTEM_TOKEN} -ge 40 ] || { echo "::error::SYSTEM_TOKEN troppo corto (almeno 40 caratteri)"; exit 1; }
           php deploy/aruba/scrivi-env.php > "$RUNNER_TEMP/env"
           echo "Configurazione scritta ($(wc -l < "$RUNNER_TEMP/env") righe)"
