@@ -11,7 +11,8 @@ name: deploy-aruba
 #   MAIL_PASSWORD                       casella noreply@<dominio> (facoltativo: senza, le email finiscono nel log)
 #   SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD  solo per il primo rilascio (crea l'account superadmin)
 # Variabili facoltative (Settings › Secrets and variables › Actions › Variables):
-#   SITE_DOMAIN (default davidegallogarage.it), FTP_HOST (default ftp.<dominio>), MAIL_USERNAME, TRUSTED_PROXIES
+#   SITE_DOMAIN (default davidegallogarage.it), CENTRAL_HOST (default piattaforma.<dominio>), FTP_HOST (default ftp.<dominio>),
+#   MAIL_USERNAME, TRUSTED_PROXIES
 
 on:
   workflow_dispatch:
@@ -73,6 +74,7 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           MAIL_USERNAME: ${{ vars.MAIL_USERNAME }}
+          CENTRAL_HOST: ${{ vars.CENTRAL_HOST }}
           TRUSTED_PROXIES: ${{ vars.TRUSTED_PROXIES }}
         run: |
           for v in APP_KEY SYSTEM_TOKEN DB_HOST DB_DATABASE DB_USERNAME DB_PASSWORD; do

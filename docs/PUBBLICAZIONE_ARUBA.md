@@ -7,7 +7,7 @@ Per un server dedicato (VPS) vale invece `docs/PUBBLICAZIONE_VPS.md`.
 | Dato | Valore |
 |---|---|
 | Dominio del sito | `davidegallogarage.it` (e `www.davidegallogarage.it`) |
-| Area superadmin | `admin.davidegallogarage.it` |
+| Area superadmin | `piattaforma.davidegallogarage.it` (`admin.` è riservato da Aruba al rimando al pannello) |
 | Gestionale | `https://davidegallogarage.it/gestionale` |
 | FTP | `ftp.davidegallogarage.it`, porta 21, cartella `/` |
 | PHP | 8.3 |
@@ -33,15 +33,14 @@ Se nella radice c'è la pagina di cortesia di Aruba (`index.html`), l'installato
 
 ## 1. Preparazione nel pannello Aruba (una volta)
 
-1. **Database MySQL**: Pannello di controllo › Database › crea un database MySQL. Annota host, nome database,
-   utente e password (Aruba li mostra nel pannello).
+1. **Database MySQL**: incluso nel piano (5 database MySQL 8.4). Pannello › Database mostra host
+   (`zv7w3s85hd.zonezv.mysql-aruba.it`), nomi (`Sql1980208_1` … `_5`) e utente (`Sql1980208`); si usa `Sql1980208_1`.
+   La password è quella impostata in Aruba (link "Non ricordi la password?" nella stessa pagina).
 2. **Casella email** `noreply@davidegallogarage.it` per inviti e notifiche (facoltativa all'inizio: senza password
    le email vengono solo scritte nel log).
-3. **Terzo livello** `admin.davidegallogarage.it`: Pannello › Domini di terzo livello › crea `admin`, puntato alla
-   **stessa cartella radice** del sito (`/`). Se il pannello non lo consente, l'area superadmin resta disponibile
-   indicando un altro host in `PLATFORM_CENTRAL_HOSTS` (vedi variabili).
-4. **Certificato SSL** attivo per `davidegallogarage.it`, `www` e `admin` (Pannello › SSL). Il sito forza https:
-   senza certificato non è raggiungibile.
+3. **Terzo livello** `piattaforma.davidegallogarage.it`: Gestione DNS › record CNAME `piattaforma` → `davidegallogarage.it`
+   (fatto il 14/12/2026). `admin` non si usa: Aruba lo tiene come CNAME verso `admin.redirect.aruba.it`.
+4. **Certificato SSL**: DV di Aruba già installato (wildcard secondo Aruba, scadenza 30/06/2027). Il sito forza https.
 5. Verifica la **versione di MySQL** indicata nel pannello: servono MySQL 8.0 o MariaDB 10.6 o successivi.
    La diagnosi del primo rilascio la riporta comunque.
 
@@ -62,9 +61,9 @@ Repository › Settings › Secrets and variables › Actions › **New reposito
 |---|---|
 | `FTP_USERNAME` | utente FTP del pannello Aruba |
 | `FTP_PASSWORD` | password FTP |
-| `DB_HOST` | host MySQL indicato da Aruba |
-| `DB_DATABASE` | nome del database |
-| `DB_USERNAME` | utente del database |
+| `DB_HOST` | `zv7w3s85hd.zonezv.mysql-aruba.it` |
+| `DB_DATABASE` | `Sql1980208_1` |
+| `DB_USERNAME` | `Sql1980208` |
 | `DB_PASSWORD` | password del database |
 | `APP_KEY` | dal punto 2 (`base64:...`) |
 | `SYSTEM_TOKEN` | dal punto 2 |
@@ -73,6 +72,7 @@ Repository › Settings › Secrets and variables › Actions › **New reposito
 | `SUPERADMIN_PASSWORD` | almeno 14 caratteri, maiuscole, minuscole e numeri (solo primo rilascio) |
 
 Variabili facoltative (stessa pagina, scheda **Variables**): `SITE_DOMAIN` (predefinito `davidegallogarage.it`),
+`CENTRAL_HOST` (predefinito `piattaforma.<dominio>`),
 `FTP_HOST` (predefinito `ftp.<dominio>`), `MAIL_USERNAME` (predefinito `noreply@<dominio>`), `TRUSTED_PROXIES`
 (vedi diagnosi), `ARUBA_ATTIVO` (vedi punto 6).
 
@@ -93,7 +93,7 @@ aggiornare il segreto e rilanciare il rilascio.
 
 ## 5. Attivazione del rivenditore
 
-1. Accedi a `https://admin.davidegallogarage.it/admin` con il superadmin.
+1. Accedi a `https://piattaforma.davidegallogarage.it/admin` con il superadmin.
 2. Crea il rivenditore Davide Gallo Garage con dominio personalizzato `davidegallogarage.it`; aggiungi `www.davidegallogarage.it`.
 3. Su entrambi i domini: **Segna verificato**; su `davidegallogarage.it`: **Rendi principale** (`www` reindirizza al principale).
 4. **Attiva** il rivenditore e invia l'invito al titolare: il link porta a `https://davidegallogarage.it/gestionale/invito/...`.

@@ -5,6 +5,8 @@
 
 $domain = getenv('DOMAIN') ?: 'davidegallogarage.it';
 $mailUser = getenv('MAIL_USERNAME') ?: 'noreply@'.$domain;
+// Area superadmin: su Aruba "admin.<dominio>" è riservato al rimando al pannello Aruba.
+$central = getenv('CENTRAL_HOST') ?: 'piattaforma.'.$domain;
 $mailPassword = (string) getenv('MAIL_PASSWORD');
 
 $values = [
@@ -12,7 +14,7 @@ $values = [
     'APP_ENV' => 'production',
     'APP_KEY' => getenv('APP_KEY'),
     'APP_DEBUG' => 'false',
-    'APP_URL' => 'https://admin.'.$domain,
+    'APP_URL' => 'https://'.$central,
     'ASSET_URL' => 'https://'.$domain,
     'APP_LOCALE' => 'it',
     'APP_FALLBACK_LOCALE' => 'it',
@@ -41,7 +43,7 @@ $values = [
     'MAIL_PASSWORD' => $mailPassword,
     'MAIL_FROM_ADDRESS' => $mailUser,
     'MAIL_FROM_NAME' => 'Gestionale Auto',
-    'PLATFORM_CENTRAL_HOSTS' => 'admin.'.$domain,
+    'PLATFORM_CENTRAL_HOSTS' => $central,
     'PLATFORM_BASE_DOMAIN' => $domain,
     'PLATFORM_GESTIONALE_PATH' => 'gestionale',
     'TRUSTED_PROXIES' => (string) getenv('TRUSTED_PROXIES'),
