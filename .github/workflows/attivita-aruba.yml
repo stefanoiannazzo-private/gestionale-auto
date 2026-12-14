@@ -23,8 +23,8 @@ jobs:
       - name: Chiama le attività periodiche
         env:
           TOKEN: ${{ secrets.SYSTEM_TOKEN }}
-          DOMAIN: ${{ vars.SITE_DOMAIN || 'davidegallogarage.it' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.davidegallogarage.it' }}
         run: |
-          out=$(curl -sS --max-time 90 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "https://$DOMAIN/_sistema/attivita")
+          out=$(curl -sS --max-time 90 -X POST --data-urlencode "token=$TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "$SITE_URL/_sistema/attivita")
           echo "$out" | head -n -1
           [ "$(echo "$out" | tail -n1)" = 200 ]

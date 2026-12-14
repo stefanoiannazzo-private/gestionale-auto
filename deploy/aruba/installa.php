@@ -56,8 +56,10 @@ $env = @file_get_contents($app.'/.env');
 if ($env === false || ! preg_match('/^SYSTEM_TOKEN=["\']?([A-Za-z0-9]+)["\']?\s*$/m', $env, $m) || strlen($m[1]) < 40) {
     non_trovato();
 }
+// Token nel corpo della richiesta (campo "token") oppure come Bearer: alcuni hosting non passano l'header Authorization a PHP.
 $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-if (! preg_match('/^Bearer\s+(\S+)$/', $auth, $g) || ! hash_equals($m[1], $g[1])) {
+$given = is_string($_POST['token'] ?? null) ? $_POST['token'] : (preg_match('/^Bearer\s+(\S+)$/', $auth, $g) ? $g[1] : '');
+if ($given === '' || ! hash_equals($m[1], $given)) {
     non_trovato();
 }
 

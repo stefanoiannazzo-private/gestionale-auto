@@ -97,7 +97,8 @@ class SystemController extends Controller
     private function authorizeToken(Request $request): void
     {
         $expected = (string) config('platform.system_token');
-        $given = (string) $request->bearerToken();
+        // Bearer oppure campo "token" nel corpo: alcuni hosting condivisi non passano l'header Authorization a PHP.
+        $given = (string) ($request->bearerToken() ?: $request->input('token', ''));
         abort_if(strlen($expected) < 40 || ! hash_equals($expected, $given), 404);
     }
 

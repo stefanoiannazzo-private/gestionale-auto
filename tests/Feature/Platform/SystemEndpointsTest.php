@@ -50,4 +50,11 @@ class SystemEndpointsTest extends TestCase
         $this->sys('primo-superadmin', ['email' => 'altro@esempio.test', 'name' => 'Altro', 'password' => 'Password-Robusta-2026'])->assertStatus(409);
         $this->assertSame(1, PlatformAdmin::query()->count());
     }
+
+    public function test_token_can_travel_in_the_request_body(): void
+    {
+        config(['platform.system_token' => self::TOKEN]);
+        $this->postJson('http://sconosciuto.test/_sistema/attivita', ['token' => self::TOKEN])->assertOk();
+        $this->postJson('http://sconosciuto.test/_sistema/attivita', ['token' => 'sbagliata'])->assertNotFound();
+    }
 }

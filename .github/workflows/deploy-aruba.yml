@@ -152,7 +152,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.SYSTEM_TOKEN }}
         run: |
-          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -w '\n%{http_code}' "${{ steps.base.outputs.url }}/_installa.php")
+          out=$(curl -sS --max-time 300 -X POST --data-urlencode "token=$TOKEN" -w '\n%{http_code}' "${{ steps.base.outputs.url }}/_installa.php")
           echo "$out" | head -n -1
           [ "$(echo "$out" | tail -n1)" = 200 ] || { echo "::error::Installazione non riuscita"; exit 1; }
 
@@ -160,7 +160,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.SYSTEM_TOKEN }}
         run: |
-          out=$(curl -sS --max-time 300 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "${{ steps.base.outputs.url }}/_sistema/aggiorna")
+          out=$(curl -sS --max-time 300 -X POST --data-urlencode "token=$TOKEN" -H 'Accept: application/json' -w '\n%{http_code}' "${{ steps.base.outputs.url }}/_sistema/aggiorna")
           echo "$out" | head -n -1
           [ "$(echo "$out" | tail -n1)" = 200 ] || { echo "::error::Aggiornamento non riuscito"; exit 1; }
 
@@ -172,6 +172,6 @@ jobs:
           PASSWORD: ${{ secrets.SUPERADMIN_PASSWORD }}
         run: |
           [ -n "$EMAIL" ] && [ -n "$PASSWORD" ] || { echo "::error::Mancano SUPERADMIN_EMAIL o SUPERADMIN_PASSWORD"; exit 1; }
-          curl -sS --max-time 60 -X POST -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' \
+          curl -sS --max-time 60 -X POST --data-urlencode "token=$TOKEN" -H 'Accept: application/json' \
             --data-urlencode "email=$EMAIL" --data-urlencode "name=Superadmin" --data-urlencode "password=$PASSWORD" \
             "${{ steps.base.outputs.url }}/_sistema/primo-superadmin"
