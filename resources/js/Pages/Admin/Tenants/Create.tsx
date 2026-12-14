@@ -48,13 +48,7 @@ export default function Create({ baseDomain, domainTypes }: Props) {
                 </Card>
                 <Card title="Dominio principale">
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <Select
-                            label="Tipo"
-                            options={domainTypes}
-                            value={form.data.domain_type}
-                            onChange={(e) => form.setData('domain_type', e.target.value)}
-                            error={form.errors.domain_type}
-                        />
+                        <Select label="Tipo" options={domainTypes} value={form.data.domain_type} onChange={(e) => form.setData('domain_type', e.target.value)} error={form.errors.domain_type} />
                         <Field
                             label="Host"
                             required
@@ -74,9 +68,7 @@ export default function Create({ baseDomain, domainTypes }: Props) {
                         <Field label="Nome e cognome" required value={form.data.admin_name} onChange={(e) => form.setData('admin_name', e.target.value)} error={form.errors.admin_name} />
                         <Field label="Email" type="email" required value={form.data.admin_email} onChange={(e) => form.setData('admin_email', e.target.value)} error={form.errors.admin_email} />
                     </div>
-                    <p className="mt-3 text-xs text-neutral-500">
-                        Verrà generato un link di attivazione monouso, mostrato una sola volta. Il tenant nasce «Da attivare».
-                    </p>
+                    <p className="mt-3 text-xs text-neutral-500">Verrà generato un link di attivazione monouso, mostrato una sola volta. Il tenant nasce «Da attivare».</p>
                 </Card>
                 <Button type="submit" disabled={form.processing}>
                     Crea tenant

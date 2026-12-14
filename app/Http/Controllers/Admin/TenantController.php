@@ -84,7 +84,7 @@ class TenantController extends Controller
         $tenant->load('domains');
 
         // Accesso esplicito e minimo ai dati del tenant: solo gli amministratori (nome, email, stato).
-        $admins = $context->run($tenant, fn () => User::query()
+        $admins = $context->run($tenant, fn () => User::query()->people()
             ->where('role', 'admin')
             ->orderBy('id')
             ->get(['id', 'name', 'email', 'status'])

@@ -191,12 +191,12 @@ class UserManagementService
     /** Serializza le modifiche concorrenti sugli amministratori del tenant. */
     private function lockAdmins(): void
     {
-        User::query()->where('role', UserRole::Admin->value)->lockForUpdate()->get(['id']);
+        User::query()->people()->where('role', UserRole::Admin->value)->lockForUpdate()->get(['id']);
     }
 
     private function assertAnotherActiveAdmin(User $user): void
     {
-        $others = User::query()
+        $others = User::query()->people()
             ->where('role', UserRole::Admin->value)
             ->where('status', UserStatus::Active->value)
             ->whereKeyNot($user->id)

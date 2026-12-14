@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\Platform\SupportAccess;
 use App\Support\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,7 +24,9 @@ class EnsureTenantUser
         $valid = $user instanceof User
             && $user->tenant_id === $this->context->id()
             && $request->session()->get('tenant_id') === $this->context->id()
-            && $user->isActive();
+            && $user->isActive()
+            // L'utente tecnico dell'assistenza vale solo dentro una sessione aperta dal link del superadmin.
+            && (! $user->isSupport() || SupportAccess::current($request) !== null);
 
         if (! $valid) {
             auth('web')->logout();
@@ -31,6 +34,11 @@ class EnsureTenantUser
             $request->session()->regenerateToken();
 
             return redirect()->route('gestionale.login');
+        }
+
+        $support = SupportAccess::current($request);
+        if ($support !== null && SupportAccess::expired($support)) {
+            return redirect()->away(app(SupportAccess::class)->end($request, 'scaduta'));
         }
 
         return $next($request);

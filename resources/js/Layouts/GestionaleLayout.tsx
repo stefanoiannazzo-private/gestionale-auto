@@ -339,63 +339,83 @@ function MobileNav() {
 }
 
 export default function GestionaleLayout({ children, title, actions }: { children: ReactNode; title: string; actions?: ReactNode }) {
-    const { auth, tenant, gestionalePath } = usePage<SharedProps>().props;
+    const { auth, tenant, gestionalePath, support } = usePage<SharedProps>().props;
     return (
-        <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
-            <a href="#contenuto" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
-                Vai al contenuto
-            </a>
-
-            <aside className="hidden border-r border-neutral-200 bg-white lg:block">
-                <div className="sticky top-0 flex h-screen flex-col overflow-y-auto">
-                    <div className="border-b-4 border-brand-700 px-4 py-4">
-                        <Link href={gestionalePath} className="block font-bold leading-tight text-ink">
-                            {tenant?.name}
-                        </Link>
-                        <p className="text-xs text-neutral-500">Gestionale</p>
-                    </div>
-                    <div className="flex-1 px-2 py-4">
-                        <Nav />
-                    </div>
+        <>
+            {support && (
+                <div role="status" className="sticky top-0 z-[55] flex h-12 items-center justify-between gap-3 bg-amber-400 px-4 text-sm text-amber-950 shadow-md">
+                    <p className="min-w-0 truncate">
+                        <strong className="font-bold uppercase tracking-wide">Modalità assistente</strong>
+                        <span className="hidden sm:inline">
+                            {' '}
+                            · Sei nel gestionale di {tenant?.name} come {support.admin_name}. Ogni azione viene registrata.
+                        </span>
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => router.post(`${gestionalePath}/assistenza/esci`)}
+                        className="shrink-0 rounded-md bg-amber-950 px-3 py-1.5 font-semibold text-white hover:bg-black"
+                    >
+                        Esci dall'assistenza
+                    </button>
                 </div>
-            </aside>
+            )}
+            <div className={cx('min-h-screen lg:grid lg:grid-cols-[16rem_1fr]', support && 'ring-4 ring-inset ring-amber-400')}>
+                <a href="#contenuto" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+                    Vai al contenuto
+                </a>
 
-            <div className="min-w-0 overflow-x-clip">
-                <UpdateBanner url={`${gestionalePath}/versione`} />
-                <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur">
-                    <div className="flex items-center justify-between gap-4 px-4 py-3">
-                        <span className="truncate font-semibold lg:hidden">{tenant?.name}</span>
-                        <div className="ml-auto flex items-center gap-3 text-sm">
-                            <Link href={`${gestionalePath}/profilo`} className="hidden hover:underline sm:inline">
-                                {auth?.name} <span className="text-neutral-500">({auth?.role_label})</span>
+                <aside className="hidden border-r border-neutral-200 bg-white lg:block">
+                    <div className={cx('sticky flex flex-col overflow-y-auto', support ? 'top-12 h-[calc(100vh-3rem)]' : 'top-0 h-screen')}>
+                        <div className="border-b-4 border-brand-700 px-4 py-4">
+                            <Link href={gestionalePath} className="block font-bold leading-tight text-ink">
+                                {tenant?.name}
                             </Link>
-                            <Link
-                                href={`${gestionalePath}/profilo`}
-                                aria-label="Profilo"
-                                className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-800 sm:hidden"
-                            >
-                                {initials(auth?.name)}
-                            </Link>
-                            <button
-                                type="button"
-                                onClick={() => router.post(`${gestionalePath}/logout`)}
-                                className="hidden rounded border border-neutral-300 px-3 py-1 hover:bg-neutral-100 lg:inline-block"
-                            >
-                                Esci
-                            </button>
+                            <p className="text-xs text-neutral-500">Gestionale</p>
+                        </div>
+                        <div className="flex-1 px-2 py-4">
+                            <Nav />
                         </div>
                     </div>
-                </header>
-                <main id="contenuto" className="mx-auto max-w-5xl space-y-6 px-4 pb-36 pt-6 lg:py-8">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h1 className="text-2xl font-bold">{title}</h1>
-                        {actions}
-                    </div>
-                    <Flash />
-                    {children}
-                </main>
+                </aside>
+
+                <div className="min-w-0 overflow-x-clip">
+                    <UpdateBanner url={`${gestionalePath}/versione`} />
+                    <header className={cx('sticky z-30 border-b border-neutral-200 bg-white/95 backdrop-blur', support ? 'top-12' : 'top-0')}>
+                        <div className="flex items-center justify-between gap-4 px-4 py-3">
+                            <span className="truncate font-semibold lg:hidden">{tenant?.name}</span>
+                            <div className="ml-auto flex items-center gap-3 text-sm">
+                                <Link href={`${gestionalePath}/profilo`} className="hidden hover:underline sm:inline">
+                                    {auth?.name} <span className="text-neutral-500">({auth?.role_label})</span>
+                                </Link>
+                                <Link
+                                    href={`${gestionalePath}/profilo`}
+                                    aria-label="Profilo"
+                                    className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-800 sm:hidden"
+                                >
+                                    {initials(auth?.name)}
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => router.post(`${gestionalePath}/logout`)}
+                                    className="hidden rounded border border-neutral-300 px-3 py-1 hover:bg-neutral-100 lg:inline-block"
+                                >
+                                    Esci
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+                    <main id="contenuto" className="mx-auto max-w-5xl space-y-6 px-4 pb-36 pt-6 lg:py-8">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <h1 className="text-2xl font-bold">{title}</h1>
+                            {actions}
+                        </div>
+                        <Flash />
+                        {children}
+                    </main>
+                </div>
+                <MobileNav />
             </div>
-            <MobileNav />
-        </div>
+        </>
     );
 }

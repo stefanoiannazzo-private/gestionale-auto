@@ -2,9 +2,11 @@
 
 namespace App\Services\Audit;
 
+use App\Http\Middleware\ResolveTenantFromHost;
 use App\Models\AuditLog;
 use App\Models\PlatformAdmin;
 use App\Models\User;
+use App\Services\Platform\SupportAccess;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +22,12 @@ class AuditLogger
     public function log(string $action, ?Model $subject = null, array $metadata = [], ?int $tenantId = null): AuditLog
     {
         [$actorType, $actorId] = $this->actor();
+
+        // Modalità assistente: ogni azione porta il nome del superadmin che la compie.
+        $support = SupportAccess::current(request());
+        if ($support !== null && $actorType === 'user') {
+            $metadata['assistente'] ??= $support['admin_name'];
+        }
 
         $metadata = Arr::where($metadata, function ($value, $key) {
             foreach (self::FORBIDDEN_KEYS as $forbidden) {
@@ -48,6 +56,12 @@ class AuditLogger
      */
     private function actor(): array
     {
+        // Nel gestionale conta l'utente del gestionale, anche se sullo stesso dominio è aperta l'area superadmin.
+        $tenantArea = request()->attributes->get(ResolveTenantFromHost::AREA) === 'tenant';
+        if ($tenantArea && Auth::guard('web')->hasUser() && Auth::guard('web')->user() instanceof User) {
+            return ['user', Auth::guard('web')->id()];
+        }
+
         $platform = Auth::guard('platform')->user();
         if ($platform instanceof PlatformAdmin) {
             return ['platform_admin', $platform->getKey()];

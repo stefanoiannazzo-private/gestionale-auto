@@ -44,7 +44,7 @@ class PasswordResetController extends Controller
         }
         RateLimiter::hit($key, 900);
 
-        $user = User::query()->where('email', $email)->where('status', UserStatus::Active->value)->first();
+        $user = User::query()->people()->where('email', $email)->where('status', UserStatus::Active->value)->first();
         if ($user) {
             $tenant = $context->getOrFail();
             $url = $links->issue($tenant, $user, null, null, UserInvitation::PASSWORD_RESET);

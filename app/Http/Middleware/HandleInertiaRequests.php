@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Platform\SupportAccess;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -59,6 +60,7 @@ class HandleInertiaRequests extends Middleware
             'tenant' => $area === 'tenant' && $tenant ? ['name' => $tenant->name] : null,
             'gestionalePath' => '/'.config('platform.gestionale_path'),
             'auth' => $auth,
+            'support' => $area === 'tenant' && ($s = SupportAccess::current($request)) ? ['admin_name' => $s['admin_name']] : null,
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'error' => fn () => $request->session()->get('error'),

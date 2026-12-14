@@ -43,7 +43,7 @@ class AuditController extends Controller
                 'created_at' => $a->created_at?->toIso8601String(),
                 'action' => AuditLabels::label($a->action),
                 'actor' => match ($a->actor_type) {
-                    'user' => $names[$a->actor_id] ?? 'Utente #'.$a->actor_id,
+                    'user' => ($names[$a->actor_id] ?? 'Utente #'.$a->actor_id).(isset($a->metadata['assistente']) ? ' · '.$a->metadata['assistente'] : ''),
                     'platform_admin' => 'COMETOWEB (piattaforma)',
                     default => 'Sistema',
                 },

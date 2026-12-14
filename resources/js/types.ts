@@ -13,6 +13,7 @@ export type SharedProps = {
     tenant: { name: string } | null;
     gestionalePath: string;
     auth: AuthUser | null;
+    support?: { admin_name: string } | null;
     flash: { status?: string | null; error?: string | null; invitation_url?: string | null; access_link?: string | null };
     errors: Record<string, string>;
 };

@@ -78,7 +78,7 @@ Regola: controller sottili; la logica di dominio sta in servizi applicativi usat
 - Login: query limitata dal TenantScope (credenziali di altri tenant non trovate), solo utenti attivi, rate limit 5/min per email+host+IP, rigenerazione sessione, marcatore `tenant_id` in sessione. `EnsureTenantUser` chiude la sessione se utente, tenant o marcatore non coincidono.
 - Primo admin: creato dal superadmin come *invited*, con link di attivazione monouso (token salvato solo come SHA-256, scadenza configurabile, valido solo sull'host del proprio tenant, uso bloccato con `lockForUpdate`). Il link viene mostrato una volta al superadmin; l'invio via email arriva con la Fase 2.
 - Superadmin: creato solo con `php artisan platform:create-superadmin` (password richiesta a terminale o generata e mostrata una volta, minimo 14 caratteri). Nessuna password predefinita.
-- Accesso del superadmin ai dati del tenant: **non previsto** in v1. L'unica lettura è nome/email/stato degli admin nella scheda tenant, tramite `TenantContext::run` esplicito.
+- Accesso del superadmin ai dati dei tenant (D-047): vista di piattaforma in sola lettura (`/admin/panoramica`, `/admin/veicoli`, `/admin/clienti`, `/admin/pratiche`, `/admin/attivita`) con query trasversali dichiarate in `Admin\PlatformDataController`, e **modalità assistente** (`SupportAccess`): link monouso (SHA-256, 2 minuti) verso il dominio del rivenditore, sessione con l'utente tecnico `users.is_support` (admin, senza login con password, escluso da elenchi e conteggi), banner giallo con uscita, durata massima 4 ore, ogni azione nel registro con il nome del superadmin (`metadata.assistente`).
 - Permessi granulari (es. `economics.view`) e policy per risorsa: Fase 2.
 
 ## 6. Code, scheduler, email

@@ -32,10 +32,18 @@ export default function Index({ tenants }: { tenants: Paginated<TenantRow> }) {
                         <table className="w-full text-left text-sm">
                             <thead className="text-xs uppercase text-neutral-500">
                                 <tr>
-                                    <th scope="col" className="py-2 pr-4">Nome</th>
-                                    <th scope="col" className="py-2 pr-4">Dominio principale</th>
-                                    <th scope="col" className="py-2 pr-4">Domini</th>
-                                    <th scope="col" className="py-2">Stato</th>
+                                    <th scope="col" className="py-2 pr-4">
+                                        Nome
+                                    </th>
+                                    <th scope="col" className="py-2 pr-4">
+                                        Dominio principale
+                                    </th>
+                                    <th scope="col" className="py-2 pr-4">
+                                        Domini
+                                    </th>
+                                    <th scope="col" className="py-2">
+                                        Stato
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-neutral-200">

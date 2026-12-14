@@ -23,7 +23,14 @@ Route::middleware(['central', 'noindex'])->prefix('admin')->name('admin.')->grou
 
     Route::middleware(['auth:platform', 'platform.admin'])->group(function () {
         Route::post('logout', [Admin\AuthController::class, 'destroy'])->name('logout');
-        Route::redirect('/', '/admin/tenants');
+        Route::redirect('/', '/admin/panoramica');
+
+        // Vista di piattaforma: dati di tutti i rivenditori (sola lettura).
+        Route::get('panoramica', [Admin\PlatformDataController::class, 'overview'])->name('platform.overview');
+        Route::get('veicoli', [Admin\PlatformDataController::class, 'vehicles'])->name('platform.vehicles');
+        Route::get('clienti', [Admin\PlatformDataController::class, 'customers'])->name('platform.customers');
+        Route::get('pratiche', [Admin\PlatformDataController::class, 'sales'])->name('platform.sales');
+        Route::get('attivita', [Admin\PlatformDataController::class, 'audit'])->name('platform.audit');
 
         Route::get('tenants', [Admin\TenantController::class, 'index'])->name('tenants.index');
         Route::get('tenants/create', [Admin\TenantController::class, 'create'])->name('tenants.create');
@@ -33,6 +40,8 @@ Route::middleware(['central', 'noindex'])->prefix('admin')->name('admin.')->grou
         Route::post('tenants/{tenant}/suspend', [Admin\TenantController::class, 'suspend'])->name('tenants.suspend');
         Route::post('tenants/{tenant}/admins/{user}/invitation', [Admin\TenantController::class, 'reissueInvitation'])
             ->whereNumber('user')->name('tenants.invitation');
+
+        Route::post('tenants/{tenant}/assistenza', [Admin\SupportController::class, 'start'])->name('tenants.support');
 
         Route::scopeBindings()->group(function () {
             Route::post('tenants/{tenant}/domains', [Admin\DomainController::class, 'store'])->name('tenants.domains.store');
@@ -52,6 +61,10 @@ Route::middleware(['tenant.host', 'noindex'])
         Route::get('manifest.webmanifest', [Gestionale\PwaController::class, 'manifest'])->name('pwa.manifest');
         Route::get('sw.js', [Gestionale\PwaController::class, 'serviceWorker'])->name('pwa.sw');
         Route::get('offline', [Gestionale\PwaController::class, 'offline'])->name('pwa.offline');
+
+        // Modalità assistente: link monouso generato dall'area superadmin.
+        Route::get('assistenza/{token}', [Gestionale\SupportController::class, 'start'])
+            ->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:20,1')->name('support.start');
 
         Route::middleware('guest:web')->group(function () {
             Route::get('login', [Gestionale\AuthController::class, 'create'])->name('login');
@@ -74,6 +87,7 @@ Route::middleware(['tenant.host', 'noindex'])
             Route::get('versione', fn () => response()->json(['version' => HandleInertiaRequests::assetVersion()])
                 ->header('Cache-Control', 'no-store, max-age=0'))->name('version');
             Route::post('logout', [Gestionale\AuthController::class, 'destroy'])->name('logout');
+            Route::post('assistenza/esci', [Gestionale\SupportController::class, 'end'])->name('support.end');
 
             Route::get('profilo', [Gestionale\ProfileController::class, 'edit'])->name('profile');
             Route::put('profilo/password', [Gestionale\ProfileController::class, 'updatePassword'])->name('profile.password');

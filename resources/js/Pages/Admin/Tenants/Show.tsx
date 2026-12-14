@@ -26,6 +26,7 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('it-IT')
 export default function Show({ tenant, domains, admins, audit, domainTypes, gestionalePath }: Props) {
     const base = `/admin/tenants/${tenant.id}`;
     const suspendForm = useForm({ reason: '' });
+    const canSupport = tenant.status === 'active' && domains.some((d) => d.is_primary && d.verified_at);
     const domainForm = useForm({ host: '', type: 'custom' });
 
     function suspend(e: FormEvent) {
@@ -41,6 +42,27 @@ export default function Show({ tenant, domains, admins, audit, domainTypes, gest
     return (
         <AdminLayout title={tenant.name}>
             <Head title={tenant.name} />
+
+            <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="max-w-2xl">
+                        <h2 className="text-base font-bold text-amber-950">Modalità assistente</h2>
+                        <p className="mt-1 text-sm text-amber-950/80">
+                            Entri nel gestionale di {tenant.name} con tutti i permessi per aiutare il rivenditore. In alto vedrai una barra gialla con il pulsante per uscire. Ogni ingresso, uscita e
+                            azione resta nel registro attività con il tuo nome. La sessione si chiude da sola dopo 4 ore.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        disabled={!canSupport}
+                        onClick={() => router.post(`${base}/assistenza`)}
+                        className="rounded-md bg-amber-400 px-5 py-2.5 font-semibold text-amber-950 hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Entra come assistente
+                    </button>
+                </div>
+                {!canSupport && <p className="mt-2 text-sm text-amber-950">Disponibile quando il rivenditore è attivo e ha un dominio principale verificato.</p>}
+            </div>
 
             <Card title="Stato" actions={<StatusBadge status={tenant.status} label={tenant.status_label} />}>
                 <dl className="grid gap-2 text-sm sm:grid-cols-3">
@@ -80,9 +102,7 @@ export default function Show({ tenant, domains, admins, audit, domainTypes, gest
                         </form>
                     )}
                 </div>
-                <p className="mt-3 text-xs text-neutral-500">
-                    Sospensione: gli utenti vengono disconnessi, il gestionale rifiuta gli accessi e il sito mostra «temporaneamente non disponibile».
-                </p>
+                <p className="mt-3 text-xs text-neutral-500">Sospensione: gli utenti vengono disconnessi, il gestionale rifiuta gli accessi e il sito mostra «temporaneamente non disponibile».</p>
             </Card>
 
             <Card title="Domini">
@@ -122,21 +142,13 @@ export default function Show({ tenant, domains, admins, audit, domainTypes, gest
                     ))}
                 </ul>
                 <form onSubmit={addDomain} className="mt-4 flex flex-wrap items-end gap-3">
-                    <Field
-                        label="Nuovo host"
-                        value={domainForm.data.host}
-                        onChange={(e) => domainForm.setData('host', e.target.value.toLowerCase())}
-                        error={domainForm.errors.host}
-                        className="w-72"
-                    />
+                    <Field label="Nuovo host" value={domainForm.data.host} onChange={(e) => domainForm.setData('host', e.target.value.toLowerCase())} error={domainForm.errors.host} className="w-72" />
                     <Select label="Tipo" options={domainTypes} value={domainForm.data.type} onChange={(e) => domainForm.setData('type', e.target.value)} />
                     <Button type="submit" variant="secondary" disabled={domainForm.processing}>
                         Aggiungi dominio
                     </Button>
                 </form>
-                <p className="mt-3 text-xs text-neutral-500">
-                    Segna «verificato» un dominio personalizzato solo dopo aver controllato che il DNS punti alla piattaforma e che HTTPS sia attivo.
-                </p>
+                <p className="mt-3 text-xs text-neutral-500">Segna «verificato» un dominio personalizzato solo dopo aver controllato che il DNS punti alla piattaforma e che HTTPS sia attivo.</p>
             </Card>
 
             <Card title="Amministratori del tenant">
@@ -149,11 +161,7 @@ export default function Show({ tenant, domains, admins, audit, domainTypes, gest
                             <div className="flex items-center gap-2">
                                 <StatusBadge status={a.status} label={a.status_label} />
                                 {a.status === 'invited' && (
-                                    <Button
-                                        variant="secondary"
-                                        type="button"
-                                        onClick={() => router.post(`${base}/admins/${a.id}/invitation`, {}, { preserveScroll: true })}
-                                    >
+                                    <Button variant="secondary" type="button" onClick={() => router.post(`${base}/admins/${a.id}/invitation`, {}, { preserveScroll: true })}>
                                         Nuovo link di attivazione
                                     </Button>
                                 )}
@@ -161,9 +169,7 @@ export default function Show({ tenant, domains, admins, audit, domainTypes, gest
                         </li>
                     ))}
                 </ul>
-                <p className="mt-3 text-xs text-neutral-500">
-                    Il superadmin vede solo nome, email e stato degli amministratori. Non è previsto accesso ai dati operativi del tenant.
-                </p>
+                <p className="mt-3 text-xs text-neutral-500">Il superadmin vede solo nome, email e stato degli amministratori. Non è previsto accesso ai dati operativi del tenant.</p>
             </Card>
 
             <Card title="Ultimi eventi">
@@ -173,8 +179,7 @@ export default function Show({ tenant, domains, admins, audit, domainTypes, gest
                     <ul className="space-y-1 text-sm">
                         {audit.map((a) => (
                             <li key={a.id}>
-                                <span className="text-neutral-500">{fmt(a.created_at)}</span> · <span>{a.action}</span> ·{' '}
-                                {a.actor_type}
+                                <span className="text-neutral-500">{fmt(a.created_at)}</span> · <span>{a.action}</span> · {a.actor_type}
                             </li>
                         ))}
                     </ul>

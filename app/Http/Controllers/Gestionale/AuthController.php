@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Http\Controllers\Concerns\ThrottlesLogins;
 use App\Http\Controllers\Controller;
 use App\Services\Audit\AuditLogger;
+use App\Services\Platform\SupportAccess;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,8 @@ class AuthController extends Controller
             'email' => strtolower($credentials['email']),
             'password' => $credentials['password'],
             'status' => UserStatus::Active->value,
+            // L'utente tecnico dell'assistenza entra solo con il link monouso del superadmin.
+            'is_support' => false,
         ], $request->boolean('remember'));
 
         if (! $ok) {
@@ -56,6 +59,10 @@ class AuthController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        if (SupportAccess::current($request) !== null) {
+            return redirect()->away(app(SupportAccess::class)->end($request));
+        }
+
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

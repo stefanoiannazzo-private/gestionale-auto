@@ -29,7 +29,7 @@ class UserController extends Controller
         $search = trim((string) $request->query('q', ''));
         $status = $request->query('stato');
 
-        $users = User::query()
+        $users = User::query()->people()
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
             ->when(in_array($status, array_column(UserStatus::cases(), 'value'), true), fn ($q) => $q->where('status', $status))
             ->orderBy('name')

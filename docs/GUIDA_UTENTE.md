@@ -5,7 +5,7 @@ Si entra da `https://admin.DOMINIO-PIATTAFORMA/admin`.
 - **Nuovo rivenditore:** Tenant › «Nuovo tenant». Si indicano nome, sottodominio e amministratore; parte un link di attivazione (valido 72 ore, rigenerabile dalla scheda del tenant).
 - **Dominio personalizzato:** nella scheda del tenant si aggiunge il dominio, si fa puntare il DNS, si controlla che risponda e si preme «Segna verificato», poi «Rendi principale».
 - **Sospensione:** chiude le sessioni degli utenti, il sito mostra «temporaneamente non disponibile» e gli annunci sui portali vengono ritirati. Riattivando, il sito torna online; i portali vanno ripubblicati dalla scheda veicolo.
-- Il superadmin non entra nei dati dei rivenditori dal gestionale.
+- Il superadmin vede i dati di tutti i rivenditori (Panoramica, Veicoli, Clienti, Pratiche, Registro attività) e può entrare nel gestionale di un rivenditore con «Entra come assistente»: una barra gialla ricorda la modalità e permette di uscire; ogni azione resta nel registro attività del rivenditore con il nome del superadmin.
 
 ## Amministratore del rivenditore
 Si entra da `https://<dominio del rivenditore>/gestionale`.

@@ -39,12 +39,31 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password' => 'hashed',
+            'is_support' => 'boolean',
         ];
     }
 
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;
+    }
+
+    /** Utente tecnico della modalità assistente del superadmin (non è una persona del rivenditore). */
+    public function isSupport(): bool
+    {
+        return (bool) $this->is_support;
+    }
+
+    /** Le schede utente del gestionale non trovano mai l'utente tecnico dell'assistenza. */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return $this->newQuery()->people()->where($field ?? $this->getRouteKeyName(), $value)->first();
+    }
+
+    /** Solo le persone del rivenditore, senza l'utente tecnico dell'assistenza. */
+    public function scopePeople($query)
+    {
+        return $query->where($this->qualifyColumn('is_support'), false);
     }
 
     public function isActive(): bool
