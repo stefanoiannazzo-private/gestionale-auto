@@ -135,6 +135,20 @@ class SiteTest extends TestCase
             ->assertDontSee('noindex');
     }
 
+    public function test_vehicle_page_offers_the_public_link_only_when_visible_on_the_site(): void
+    {
+        $published = $this->vehicle();
+        $draft = $this->vehicle(['title' => 'Non pubblicata'], false);
+
+        $this->get($this->gest("/veicoli/{$published}"))->assertOk()
+            ->assertInertia(fn ($p) => $p->where('publicLink', $this->site("/veicoli/{$published}-fiat-panda-di-prova")));
+        $this->get($this->gest("/veicoli/{$draft}"))->assertOk()
+            ->assertInertia(fn ($p) => $p->where('publicLink', null));
+
+        $this->sell($published);
+        $this->get($this->gest("/veicoli/{$published}"))->assertInertia(fn ($p) => $p->where('publicLink', null));
+    }
+
     public function test_sold_or_withdrawn_vehicle_answers_410_and_hides_photos(): void
     {
         $sold = $this->vehicle();

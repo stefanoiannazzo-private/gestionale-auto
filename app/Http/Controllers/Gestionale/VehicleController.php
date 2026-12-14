@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Costs\CostService;
 use App\Services\Publishing\ChannelRegistry;
+use App\Services\Site\SiteCatalog;
 use App\Services\Vehicles\MakeCatalog;
 use App\Services\Vehicles\Publishability;
 use App\Services\Vehicles\VehicleException;
@@ -28,6 +29,7 @@ use App\Support\Money;
 use App\Support\Presenters\CostPresenter;
 use App\Support\Presenters\PublicationPresenter;
 use App\Support\Presenters\SalePresenter;
+use App\Support\Presenters\SiteVehiclePresenter;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -146,6 +148,8 @@ class VehicleController extends Controller
                 'created_at' => $e->created_at?->toIso8601String(),
             ],
             'missing' => $this->publishability->missing($e),
+            // Link pubblico solo se il veicolo è davvero consultabile sul sito.
+            'publicLink' => app(SiteCatalog::class)->find($e->id) ? SiteVehiclePresenter::url($e) : null,
             'photos' => $e->photos->map(fn (StockPhoto $p) => [
                 'id' => $p->id,
                 'is_cover' => $p->is_cover,

@@ -40,7 +40,7 @@
 
                 <section class="mt-8" aria-labelledby="desc">
                     <h2 id="desc" class="text-xl font-extrabold">Descrizione</h2>
-                    <div class="mt-3 whitespace-pre-line leading-relaxed text-neutral-800">{{ $v['description'] }}</div>
+                    <div class="mt-3 whitespace-pre-line [overflow-wrap:anywhere] leading-relaxed text-neutral-800">{{ $v['description'] }}</div>
                 </section>
 
                 @if (count($v['features']) > 0)

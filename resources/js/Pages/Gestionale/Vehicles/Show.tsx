@@ -4,6 +4,7 @@ import { ChannelCard, type ChannelRow } from '../../../Components/channels';
 import { SaleHistory, type SaleHistoryRow } from '../../../Components/sales';
 import { CostCell, ReleaseDate, WorkLink, WorkStatus, type CostAmounts, type WorkRow } from '../../../Components/costs';
 import { Button, Card, EmptyState, Field, StatusBadge, cx, formatDate, formatDateTime, formatNumber } from '../../../Components/ui';
+import { Lightbox, SendIcon, ShareDialog, preparePhoto } from '../../../Components/vehicleMedia';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
 
@@ -127,6 +128,7 @@ type Props = {
     summary: Summary | null;
     missing: Missing;
     photos: Photo[];
+    publicLink: string | null;
     documents: Doc[] | null;
     cycles: Cycle[];
     canEconomics: boolean;
@@ -169,6 +171,7 @@ export default function Show(props: Props) {
     const initialTab = (typeof window !== 'undefined' && (window.location.hash.slice(1) as Tab)) || 'riepilogo';
     const [tab, setTab] = useState<Tab>(initialTab);
     const archived = v.editorial_status === 'archived';
+    const [sharing, setSharing] = useState(false);
 
     const tabs: Array<{
         id: Tab;
@@ -216,6 +219,13 @@ export default function Show(props: Props) {
             title={v.title}
             actions={
                 <div className="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setSharing(true)}
+                        className="flex items-center gap-2 rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-800 hover:bg-neutral-50"
+                    >
+                        <SendIcon className="h-4 w-4" /> Condividi
+                    </button>
                     <Link href={`${base}/modifica`} className="rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
                         Modifica
                     </Link>
@@ -232,6 +242,7 @@ export default function Show(props: Props) {
             }
         >
             <Head title={v.title} />
+            {sharing && <ShareDialog url={props.publicLink} title={v.title} price={v.base_price} onClose={() => setSharing(false)} />}
 
             <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
                 <StatusBadge status={v.commercial_status} label={v.commercial_label} />
@@ -311,7 +322,7 @@ export default function Show(props: Props) {
                     </Card>
                 )}
                 {tab === 'dati' && <Technical v={v} />}
-                {tab === 'foto' && <Gallery base={base} photos={photos} limits={limits} />}
+                {tab === 'foto' && <Gallery base={base} photos={photos} limits={limits} title={v.title} />}
                 {tab === 'documenti' && documents && (
                     <div className="space-y-6">
                         <ConditionReportCard data={props.conditionReport} />
@@ -380,16 +391,28 @@ function Summary({
 }) {
     const cover = photos.find((p) => p.is_cover);
     const archived = v.editorial_status === 'archived';
+    const [viewing, setViewing] = useState<number | null>(null);
     return (
         <div className="grid gap-6 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
+            <div className="min-w-0 space-y-6 lg:col-span-2">
                 <Card>
                     <div className="grid gap-5 sm:grid-cols-5">
                         <div className="sm:col-span-2">
                             {cover ? (
-                                <button type="button" onClick={() => onTab('foto')} className="block w-full overflow-hidden rounded-md bg-neutral-100">
-                                    <img src={cover.medium} alt="Copertina" className="aspect-[4/3] w-full object-cover" />
-                                </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewing(Math.max(0, photos.indexOf(cover)))}
+                                        className="relative block w-full overflow-hidden rounded-md bg-neutral-100"
+                                        aria-label="Apri le foto a schermo intero"
+                                    >
+                                        <img src={cover.medium} alt="Copertina" className="aspect-[4/3] w-full object-cover" />
+                                        {photos.length > 1 && (
+                                            <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">1 / {photos.length} · Guarda tutte</span>
+                                        )}
+                                    </button>
+                                    {viewing !== null && <Lightbox photos={photos} index={viewing} title={v.title} onClose={() => setViewing(null)} />}
+                                </>
                             ) : (
                                 <button
                                     type="button"
@@ -413,7 +436,11 @@ function Summary({
                     </div>
                 </Card>
                 <Card title="Descrizione pubblica">
-                    {v.public_description ? <p className="text-sm whitespace-pre-line">{v.public_description}</p> : <p className="text-sm text-neutral-500">Non ancora scritta.</p>}
+                    {v.public_description ? (
+                        <p className="text-sm whitespace-pre-line [overflow-wrap:anywhere]">{v.public_description}</p>
+                    ) : (
+                        <p className="text-sm text-neutral-500">Non ancora scritta.</p>
+                    )}
                     {v.features.length > 0 && (
                         <ul className="mt-4 flex flex-wrap gap-2">
                             {v.features.map((f) => (
@@ -426,7 +453,7 @@ function Summary({
                 </Card>
                 {v.internal_notes && (
                     <Card title="Note interne">
-                        <p className="text-sm whitespace-pre-line">{v.internal_notes}</p>
+                        <p className="text-sm whitespace-pre-line [overflow-wrap:anywhere]">{v.internal_notes}</p>
                     </Card>
                 )}
             </div>
@@ -691,8 +718,10 @@ function Technical({ v }: { v: Vehicle }) {
 
 type UploadState = { total: number; done: number; errors: string[] };
 
-function Gallery({ base, photos, limits }: { base: string; photos: Photo[]; limits: Limits }) {
+function Gallery({ base, photos, limits, title }: { base: string; photos: Photo[]; limits: Limits; title: string }) {
     const [order, setOrder] = useState<Photo[]>(photos);
+    const [viewing, setViewing] = useState<number | null>(null);
+    const [dropping, setDropping] = useState(false);
     const [dirty, setDirty] = useState(false);
     const [dragId, setDragId] = useState<number | null>(null);
     const [upload, setUpload] = useState<UploadState | null>(null);
@@ -723,47 +752,74 @@ function Gallery({ base, photos, limits }: { base: string; photos: Photo[]; limi
         setDragId(null);
     }
 
-    async function uploadFiles(files: FileList | null) {
-        if (!files || files.length === 0) return;
-        const list = Array.from(files);
+    async function uploadOne(file: File, state: UploadState) {
+        const body = new FormData();
+        body.append('photo', await preparePhoto(file));
+        try {
+            const res = await fetch(`${base}/foto`, {
+                method: 'POST',
+                body,
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': xsrf(),
+                },
+            });
+            if (!res.ok) {
+                const json = await res.json().catch(() => null);
+                const msg = json?.errors?.photo?.[0] ?? json?.message ?? `errore ${res.status}`;
+                state.errors.push(`${file.name}: ${msg}`);
+            }
+        } catch {
+            state.errors.push(`${file.name}: connessione interrotta`);
+        }
+        state.done += 1;
+        setUpload({ ...state });
+    }
+
+    // Più foto insieme: due invii alla volta, così l'ordine resta quasi quello scelto e il server non si satura.
+    async function uploadFiles(files: FileList | File[] | null) {
+        const list = Array.from(files ?? []).filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+        if (list.length === 0) return;
         const state: UploadState = { total: list.length, done: 0, errors: [] };
         setUpload({ ...state });
-        for (const file of list) {
-            const body = new FormData();
-            body.append('photo', file);
-            try {
-                const res = await fetch(`${base}/foto`, {
-                    method: 'POST',
-                    body,
-                    credentials: 'same-origin',
-                    headers: {
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-XSRF-TOKEN': xsrf(),
-                    },
-                });
-                if (!res.ok) {
-                    const json = await res.json().catch(() => null);
-                    const msg = json?.errors?.photo?.[0] ?? json?.message ?? `errore ${res.status}`;
-                    state.errors.push(`${file.name}: ${msg}`);
-                }
-            } catch {
-                state.errors.push(`${file.name}: connessione interrotta`);
-            }
-            state.done += 1;
-            setUpload({ ...state });
-        }
+        const queue = [...list];
+        await Promise.all(
+            [0, 1].map(async () => {
+                for (let f = queue.shift(); f; f = queue.shift()) await uploadOne(f, state);
+            }),
+        );
         if (input.current) input.current.value = '';
         router.reload({ only: ['photos', 'missing', 'flash'] });
     }
 
     return (
         <Card title="Foto per gli annunci">
-            <div className="mb-4 flex flex-wrap items-center gap-3">
-                <input ref={input} id="photo-input" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => uploadFiles(e.target.files)} />
+            {viewing !== null && <Lightbox photos={order} index={viewing} title={title} onClose={() => setViewing(null)} />}
+            <div
+                className={cx('mb-4 flex flex-wrap items-center gap-3 rounded-lg border-2 border-dashed p-3', dropping ? 'border-brand-700 bg-brand-50' : 'border-transparent')}
+                onDragOver={(e) => {
+                    if (!e.dataTransfer.types.includes('Files')) return;
+                    e.preventDefault();
+                    setDropping(true);
+                }}
+                onDragLeave={() => setDropping(false)}
+                onDrop={(e) => {
+                    if (e.dataTransfer.files.length === 0) return;
+                    e.preventDefault();
+                    setDropping(false);
+                    uploadFiles(e.dataTransfer.files);
+                }}
+            >
+                <input ref={input} id="photo-input" type="file" multiple accept="image/*" className="sr-only" onChange={(e) => uploadFiles(e.target.files)} />
                 <label htmlFor="photo-input" className="cursor-pointer rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
                     Carica foto
                 </label>
+                <p className="w-full text-sm font-medium text-neutral-800 sm:w-auto">
+                    {'Puoi selezionarne più di una insieme'}
+                    <span className="hidden sm:inline">{' o trascinarle qui'}</span>.
+                </p>
                 <p className="text-xs text-neutral-600">
                     {limits.photo_formats} · massimo {limits.photo_max_mb.toLocaleString('it-IT')} MB ciascuna · lato corto almeno {limits.photo_min_side} px · fino a {limits.photo_max_count} foto. I
                     dati di posizione (EXIF) vengono rimossi dalle versioni per gli annunci.
@@ -787,7 +843,9 @@ function Gallery({ base, photos, limits }: { base: string; photos: Photo[]; limi
                 <EmptyState>Nessuna foto. La prima caricata diventa la copertina.</EmptyState>
             ) : (
                 <>
-                    <p className="mb-3 text-xs text-neutral-600">Trascina le foto o usa le frecce per cambiare l'ordine, poi salva. L'ordine sarà lo stesso sui canali che lo supportano.</p>
+                    <p className="mb-3 text-xs text-neutral-600">
+                        Tocca una foto per vederla a schermo intero. Trascina le foto o usa le frecce per cambiare l'ordine, poi salva. L'ordine sarà lo stesso sui canali che lo supportano.
+                    </p>
                     <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                         {order.map((p, i) => (
                             <li
@@ -803,11 +861,13 @@ function Gallery({ base, photos, limits }: { base: string; photos: Photo[]; limi
                                 )}
                             >
                                 <div className="relative">
-                                    <img src={p.thumb} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full cursor-move object-cover" loading="lazy" />
+                                    <button type="button" onClick={() => setViewing(i)} className="block w-full cursor-zoom-in" aria-label={`Apri la foto ${i + 1} a schermo intero`}>
+                                        <img src={p.thumb} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                                    </button>
                                     <span className="absolute top-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 text-xs text-white">{i + 1}</span>
                                     {p.is_cover && <span className="absolute top-1.5 right-1.5 rounded bg-brand-700 px-1.5 py-0.5 text-xs font-semibold text-white">Copertina</span>}
                                 </div>
-                                <div className="flex items-center justify-between gap-1 px-2 py-1.5 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-1 px-2 py-1.5 text-xs">
                                     <div className="flex gap-1">
                                         <button
                                             type="button"
