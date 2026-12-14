@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\Gestionale;
 use App\Http\Controllers\Site;
 use App\Http\Controllers\Site\RootController;
+use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -64,6 +65,9 @@ Route::middleware(['tenant.host', 'noindex'])
         // auth.session: le sessioni diventano invalide se la password cambia (anche senza driver database).
         Route::middleware(['auth:web', 'auth.session', 'tenant.user'])->group(function () {
             Route::get('/', Gestionale\DashboardController::class)->name('dashboard');
+            // Versione pubblicata: il gestionale la confronta con quella caricata per proporre l'aggiornamento.
+            Route::get('versione', fn () => response()->json(['version' => HandleInertiaRequests::assetVersion()])
+                ->header('Cache-Control', 'no-store, max-age=0'))->name('version');
             Route::post('logout', [Gestionale\AuthController::class, 'destroy'])->name('logout');
 
             Route::get('profilo', [Gestionale\ProfileController::class, 'edit'])->name('profile');

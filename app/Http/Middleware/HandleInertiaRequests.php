@@ -10,9 +10,21 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
+    /**
+     * Versione degli asset: impronta del manifest di Vite. Non usa ASSET_URL (che in produzione
+     * non cambia tra un rilascio e l'altro): così una nuova pubblicazione viene riconosciuta,
+     * Inertia ricarica la pagina alla navigazione e il gestionale mostra l'avviso di aggiornamento.
+     */
     public function version(Request $request): ?string
     {
-        return parent::version($request);
+        return self::assetVersion();
+    }
+
+    public static function assetVersion(): ?string
+    {
+        $manifest = public_path('build/manifest.json');
+
+        return file_exists($manifest) ? hash_file('xxh128', $manifest) : null;
     }
 
     /**
