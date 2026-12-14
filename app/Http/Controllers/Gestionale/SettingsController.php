@@ -39,6 +39,7 @@ class SettingsController extends Controller
             'address_city' => ['nullable', 'string', 'max:120'],
             'address_province' => ['nullable', 'string', 'max:4'],
             'address_postal_code' => ['nullable', 'string', 'max:10', 'regex:/^[0-9]{5}$/'],
+            'iban' => ['nullable', 'string', 'max:42', 'regex:/^[A-Za-z]{2}[0-9]{2}[A-Za-z0-9 ]{10,38}$/'],
             'opening_hours' => ['nullable', 'string', 'max:2000'],
             'about' => ['nullable', 'string', 'max:10000'],
             'show_negotiating_on_site' => ['boolean'],
@@ -50,7 +51,11 @@ class SettingsController extends Controller
             'phone.regex' => 'Numero di telefono non valido.',
             'whatsapp.regex' => 'Numero WhatsApp non valido.',
             'vat_number.regex' => 'Partita IVA non valida.',
+            'iban.regex' => 'IBAN non valido: per esempio IT60 X054 2811 1010 0000 0123 456.',
         ]);
+        if (! empty($data['iban'])) {
+            $data['iban'] = strtoupper(str_replace(' ', '', $data['iban']));
+        }
 
         // Partita IVA come stringa: nessuna conversione numerica.
         $settings = TenantSetting::current();

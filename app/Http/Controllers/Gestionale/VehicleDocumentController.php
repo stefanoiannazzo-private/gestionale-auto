@@ -62,6 +62,9 @@ class VehicleDocumentController extends Controller
 
     public function destroy(StockEntry $stockEntry, Document $document): RedirectResponse
     {
+        if ($document->category->isManaged()) {
+            return back()->with('error', 'Il PDF dello stato d\'uso si aggiorna salvando di nuovo lo stato d\'uso.');
+        }
         $this->documents->delete($stockEntry, $document);
 
         return back()->with('status', 'Documento eliminato.');

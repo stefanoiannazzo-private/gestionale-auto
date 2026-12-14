@@ -12,6 +12,7 @@ use App\Models\Document;
 use App\Models\Sale;
 use App\Models\SaleRevision;
 use App\Models\StockEntry;
+use App\Models\TenantSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Costs\CostService;
@@ -90,7 +91,7 @@ class SaleController extends Controller
     public function show(Request $request, Sale $sale): Response
     {
         $user = $request->user();
-        $sale->load(['customer.addresses', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model', 'documents.uploader', 'revisions.user', 'confirmer']);
+        $sale->load(['customer.addresses', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model', 'stockEntry.conditionReport', 'documents.uploader', 'revisions.user', 'confirmer', 'contract.generator']);
         $economics = $user->hasPermission(Permission::EconomicsView);
         $summary = null;
         if ($economics && $sale->status === SaleStatus::Confirmed) {
@@ -123,7 +124,8 @@ class SaleController extends Controller
                     'Veicolo non ancora venduto' => ! $sale->stockEntry->isOpen(),
                 ])) : [],
             ],
-            'documents' => $sale->documents->map(fn (Document $d) => $this->documentRow($sale, $d))->values(),
+            'documents' => $sale->documents->reject(fn (Document $d) => $d->category->isManaged())->map(fn (Document $d) => $this->documentRow($sale, $d))->values(),
+            'contract' => $this->contractPanel($sale),
             'revisions' => $sale->revisions->map(fn (SaleRevision $r) => [
                 'id' => $r->id,
                 'action' => $r->action,
@@ -263,12 +265,72 @@ class SaleController extends Controller
     public function destroyDocument(Request $request, Sale $sale, Document $document): RedirectResponse
     {
         // Su una vendita confermata gli allegati fanno parte dello storico: li toglie solo chi può rettificare.
+        if ($document->category->isManaged()) {
+            return back()->with('error', 'Il contratto si gestisce dalla sezione Contratto della pratica.');
+        }
         if ($sale->status !== SaleStatus::Draft && ! $request->user()->hasPermission(Permission::SalesCorrect)) {
             return back()->with('error', 'Gli allegati di una vendita confermata si eliminano solo con il permesso di rettifica.');
         }
         $this->documents->delete($sale, $document);
 
         return back()->with('status', 'Allegato eliminato.');
+    }
+
+    /** Sezione Contratto della pratica: voci economiche, dati mancanti, PDF generato e firmato. @return array<string, mixed> */
+    private function contractPanel(Sale $sale): array
+    {
+        $c = $sale->contract;
+        $customer = $sale->customer;
+        $isCompany = $customer?->kind?->value === 'company';
+        $address = $customer?->address($customer->primaryAddressType());
+        $base = route('gestionale.sales.show', $sale, false).'/contratto';
+
+        return [
+            'terms' => [
+                'accessories_description' => $sale->accessories_description,
+                'accessories' => Money::toInput($sale->accessories_cents),
+                'transfer_fee' => Money::toInput($sale->transfer_fee_cents),
+                'consulting' => Money::toInput($sale->consulting_cents),
+                'trade_in_description' => $sale->trade_in_description,
+                'trade_in_value' => Money::toInput($sale->trade_in_value_cents),
+                'deposit' => Money::toInput($sale->deposit_cents),
+            ],
+            'totals' => [
+                'price' => Money::format($sale->final_price_cents),
+                'total' => Money::format($sale->contractTotalCents()),
+                'balance' => Money::format($sale->balanceDueCents()),
+                'listing_total' => Money::format($sale->listingTotalCents()),
+            ],
+            'blocking' => array_keys(array_filter([
+                'Prezzo definitivo della pratica' => ! $sale->final_price_cents,
+                'Stato d\'uso del veicolo' => $sale->stockEntry->conditionReport === null,
+            ])),
+            // Dati che restano vuoti nel contratto: non bloccano la generazione.
+            'warnings' => array_keys(array_filter([
+                'Luogo di nascita del cliente' => ! $isCompany && ! $customer?->birth_place,
+                'Data di nascita del cliente' => ! $isCompany && ! $customer?->birth_date,
+                'Telefono del cliente' => ! $customer?->phone,
+                $isCompany ? 'Sede del cliente' : 'Residenza del cliente' => $address === null,
+                'Data di vendita (verrà usata la data di oggi)' => $sale->sale_date === null,
+                'Targa del veicolo' => ! $sale->stockEntry->vehicle->plate,
+                'IBAN nelle impostazioni' => ! TenantSetting::current()->iban,
+            ])),
+            'condition_report_url' => route('gestionale.vehicles.condition.edit', $sale->stock_entry_id, false),
+            'customer_url' => $customer ? route('gestionale.customers.edit', $customer, false) : null,
+            'contract' => $c ? [
+                'generated_at' => $c->generated_at?->toIso8601String(),
+                'generated_by' => $c->generator?->name,
+                'total' => Money::format($c->total_cents),
+                'view_url' => $c->document_id ? $base.'/generato' : null,
+                'download_url' => $c->document_id ? $base.'/generato?scarica=1' : null,
+                'signed' => $c->isSigned(),
+                'signed_at' => $c->signed_at?->toIso8601String(),
+                'signed_view_url' => $c->signed_document_id ? $base.'/firmato' : null,
+                'signed_download_url' => $c->signed_document_id ? $base.'/firmato?scarica=1' : null,
+            ] : null,
+            'editable' => $sale->status !== SaleStatus::Cancelled && ! ($c?->isSigned() ?? false),
+            'can_upload' => $c !== null && $sale->status !== SaleStatus::Cancelled,
+        ];
     }
 
     /** @param  array{stock_entry_id?: ?int, customer_id?: ?int}  $preset */

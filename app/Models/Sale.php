@@ -7,6 +7,7 @@ use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Pratica di vendita: collega un ciclo di stock a un cliente. Data e prezzo definitivo vivono
@@ -22,6 +23,12 @@ class Sale extends Model
 
     protected $fillable = ['customer_id', 'sale_date', 'final_price_cents', 'notes'];
 
+    /** Voci economiche del contratto: modificabili finché il contratto non è firmato. */
+    public const CONTRACT_TERMS = [
+        'accessories_description', 'accessories_cents', 'transfer_fee_cents', 'consulting_cents',
+        'trade_in_description', 'trade_in_value_cents', 'deposit_cents',
+    ];
+
     protected $attributes = ['status' => 'draft', 'version' => 1];
 
     protected function casts(): array
@@ -30,6 +37,11 @@ class Sale extends Model
             'status' => SaleStatus::class,
             'sale_date' => 'date',
             'final_price_cents' => 'integer',
+            'accessories_cents' => 'integer',
+            'transfer_fee_cents' => 'integer',
+            'consulting_cents' => 'integer',
+            'trade_in_value_cents' => 'integer',
+            'deposit_cents' => 'integer',
             'snapshot' => 'array',
             'confirmed_at' => 'datetime',
             'cancelled_at' => 'datetime',
@@ -50,6 +62,29 @@ class Sale extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(Document::class)->orderByDesc('id');
+    }
+
+    public function contract(): HasOne
+    {
+        return $this->hasOne(Contract::class);
+    }
+
+    /** Prezzo di vendita più consulenza (esente IVA): il "prezzo totale" mostrato nei contratti. */
+    public function listingTotalCents(): int
+    {
+        return (int) $this->final_price_cents + (int) $this->consulting_cents;
+    }
+
+    /** Totale del contratto: prezzo + accessori + voltura + consulenza − valore permuta. */
+    public function contractTotalCents(): int
+    {
+        return $this->listingTotalCents() + (int) $this->accessories_cents + (int) $this->transfer_fee_cents - (int) $this->trade_in_value_cents;
+    }
+
+    /** Da saldare prima della consegna: totale meno caparra confirmatoria. */
+    public function balanceDueCents(): int
+    {
+        return $this->contractTotalCents() - (int) $this->deposit_cents;
     }
 
     public function revisions(): HasMany

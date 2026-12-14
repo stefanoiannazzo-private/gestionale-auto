@@ -30,12 +30,44 @@ class DocumentService
     }
 
     /** Allegato della pratica: un solo record e un solo file, letto da cliente e veicolo tramite la pratica. */
-    public function uploadToSale(Sale $sale, UploadedFile $file, ?string $description, User $by): Document
+    public function uploadToSale(Sale $sale, UploadedFile $file, ?string $description, User $by, DocumentCategory $category = DocumentCategory::Sale): Document
     {
-        return $this->store(null, $sale, $file, $description, $by);
+        return $this->store(null, $sale, $file, $description, $by, $category);
     }
 
-    private function store(?StockEntry $entry, ?Sale $sale, UploadedFile $file, ?string $description, User $by): Document
+    /** PDF prodotto dal gestionale (stato d'uso, contratto): stesso disco privato, stesso record canonico. */
+    public function storeGenerated(StockEntry|Sale $owner, string $bytes, string $name, DocumentCategory $category, ?string $description, User $by): Document
+    {
+        $sale = $owner instanceof Sale ? $owner : null;
+        $folder = $sale ? 'documents/sales/'.$sale->id : 'documents/purchase/'.$owner->id;
+        $path = $this->storage->put($folder.'/'.Str::uuid()->toString().'.pdf', $bytes);
+
+        try {
+            return DB::transaction(function () use ($owner, $sale, $bytes, $name, $category, $description, $by, $path) {
+                $doc = new Document([
+                    'category' => $category,
+                    'description' => $description,
+                    'path' => $path,
+                    'original_name' => mb_substr($name, 0, 255),
+                    'mime' => 'application/pdf',
+                    'size' => strlen($bytes),
+                    'sha256' => hash('sha256', $bytes),
+                ]);
+                $doc->stock_entry_id = $sale ? null : $owner->id;
+                $doc->sale_id = $sale?->id;
+                $doc->uploaded_by = $by->id;
+                $doc->save();
+                $this->audit->log('document.generated', $owner, ['document_id' => $doc->id, 'category' => $category->value]);
+
+                return $doc;
+            });
+        } catch (\Throwable $e) {
+            $this->storage->disk()->delete($path);
+            throw $e;
+        }
+    }
+
+    private function store(?StockEntry $entry, ?Sale $sale, UploadedFile $file, ?string $description, User $by, ?DocumentCategory $category = null): Document
     {
         $mime = (string) $file->getMimeType(); // tipo rilevato dal contenuto
         $ext = match ($mime) {
@@ -47,9 +79,9 @@ class DocumentService
         $path = $this->storage->put($folder.'/'.Str::uuid()->toString().'.'.$ext, file_get_contents($file->getRealPath()));
 
         try {
-            return DB::transaction(function () use ($entry, $sale, $file, $description, $by, $path, $mime) {
+            return DB::transaction(function () use ($entry, $sale, $file, $description, $by, $path, $mime, $category) {
                 $doc = new Document([
-                    'category' => $sale ? DocumentCategory::Sale : DocumentCategory::Purchase,
+                    'category' => $category ?? ($sale ? DocumentCategory::Sale : DocumentCategory::Purchase),
                     'description' => $description,
                     'path' => $path,
                     'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),

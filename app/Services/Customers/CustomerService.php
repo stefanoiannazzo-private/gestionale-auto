@@ -36,6 +36,8 @@ class CustomerService
                 'contact_name' => $kind === CustomerKind::Company ? ($data['contact_name'] ?? null) : null,
                 'vat_number' => $kind === CustomerKind::Company ? $data['vat_number'] : null,
                 'tax_code' => $data['tax_code'] ?? null,
+                'birth_place' => $kind === CustomerKind::Private ? ($data['birth_place'] ?? null) : null,
+                'birth_date' => $kind === CustomerKind::Private ? ($data['birth_date'] ?? null) : null,
                 'email' => isset($data['email']) ? strtolower($data['email']) : null,
                 'phone' => $data['phone'] ?? null,
                 'domicile_same_as_residence' => $kind === CustomerKind::Company ? true : (bool) $data['domicile_same_as_residence'],

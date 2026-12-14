@@ -121,6 +121,11 @@ Route::middleware(['tenant.host', 'noindex'])
                     Route::post('{stockEntry}/ripristina', [Gestionale\VehicleController::class, 'restore'])->name('restore');
                     Route::post('{stockEntry}/nuovo-ingresso', [Gestionale\VehicleController::class, 'newCycle'])->name('cycle');
 
+                    // Stato d'uso del veicolo: modulo compilato in scheda, PDF tra i documenti.
+                    Route::get('{stockEntry}/stato-uso', [Gestionale\ConditionReportController::class, 'edit'])->name('condition.edit');
+                    Route::put('{stockEntry}/stato-uso', [Gestionale\ConditionReportController::class, 'update'])->name('condition.update');
+                    Route::get('{stockEntry}/stato-uso/pdf', [Gestionale\ConditionReportController::class, 'pdf'])->name('condition.pdf');
+
                     Route::post('{stockEntry}/foto', [Gestionale\VehiclePhotoController::class, 'store'])
                         ->middleware('throttle:120,1')->name('photos.store');
                     Route::put('{stockEntry}/foto/ordine', [Gestionale\VehiclePhotoController::class, 'reorder'])->name('photos.reorder');
@@ -168,8 +173,17 @@ Route::middleware(['tenant.host', 'noindex'])
                     Route::post('{sale}/documenti', [Gestionale\SaleController::class, 'storeDocuments'])->name('documents.store');
                     Route::get('{sale}/documenti/{document}', [Gestionale\SaleController::class, 'downloadDocument'])->name('documents.show');
                     Route::delete('{sale}/documenti/{document}', [Gestionale\SaleController::class, 'destroyDocument'])->name('documents.destroy');
+
+                    // Contratto della pratica.
+                    Route::put('{sale}/contratto/voci', [Gestionale\ContractController::class, 'updateTerms'])->name('contract.terms');
+                    Route::post('{sale}/contratto', [Gestionale\ContractController::class, 'generate'])->name('contract.generate');
+                    Route::post('{sale}/contratto/firmato', [Gestionale\ContractController::class, 'uploadSigned'])->name('contract.signed');
+                    Route::delete('{sale}/contratto/firmato', [Gestionale\ContractController::class, 'removeSigned'])->name('contract.signed.destroy');
+                    Route::get('{sale}/contratto/{kind}', [Gestionale\ContractController::class, 'show'])->whereIn('kind', ['generato', 'firmato'])->name('contract.show');
                 });
             });
+
+            Route::middleware('can:sales.manage')->get('contratti', [Gestionale\ContractController::class, 'index'])->name('contracts.index');
 
             Route::middleware('can:publications.manage')->group(function () {
                 Route::get('pubblicazioni', [Gestionale\PublicationController::class, 'index'])->name('publications.index');

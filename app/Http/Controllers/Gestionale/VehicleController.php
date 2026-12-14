@@ -119,7 +119,7 @@ class VehicleController extends Controller
     {
         $user = $request->user();
         $economics = $this->canEconomics($user);
-        $e = $stockEntry->load(['vehicle.make', 'vehicle.model', 'photos', 'documents.uploader', 'vehicle.stockEntries', 'confirmedSale.customer']);
+        $e = $stockEntry->load(['vehicle.make', 'vehicle.model', 'photos', 'documents.uploader', 'vehicle.stockEntries', 'confirmedSale.customer', 'conditionReport']);
         $v = $e->vehicle;
 
         return Inertia::render('Gestionale/Vehicles/Show', [
@@ -158,6 +158,7 @@ class VehicleController extends Controller
             ])->values(),
             'documents' => $economics ? $e->documents->map(fn (Document $d) => [
                 'id' => $d->id,
+                'managed' => $d->category->isManaged(),
                 'category_label' => $d->category->label(),
                 'description' => $d->description,
                 'original_name' => $d->original_name,
@@ -185,9 +186,14 @@ class VehicleController extends Controller
             'summary' => $economics ? $this->formatSummary($this->costs->summary($e, $e->confirmedSale?->final_price_cents)) : null,
             // Vendita: data, prezzo e cliente letti dalla pratica (nessuna copia sul veicolo).
             'sales' => $user->hasPermission(Permission::SalesManage)
-                ? $e->sales()->with('documents')->get()->map(fn (Sale $s) => SalePresenter::history($s, true, true))->values()
+                ? $e->sales()->with(['documents', 'contract'])->get()->map(fn (Sale $s) => SalePresenter::history($s, true, true))->values()
                 : [],
             'canSales' => $user->hasPermission(Permission::SalesManage),
+            'conditionReport' => [
+                'saved_at' => $e->conditionReport?->updated_at?->toIso8601String(),
+                'edit_url' => route('gestionale.vehicles.condition.edit', $e, false),
+                'pdf_url' => $e->conditionReport ? route('gestionale.vehicles.condition.pdf', $e, false) : null,
+            ],
             'channels' => PublicationPresenter::channelsFor($e, app(ChannelRegistry::class)),
             'canPublish' => $user->hasPermission(Permission::PublicationsManage),
             'canNewCycle' => ! $v->stockEntries->contains(fn (StockEntry $c) => $c->isOpen()),

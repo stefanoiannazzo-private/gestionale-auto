@@ -24,7 +24,12 @@ final class SalePresenter
             'customer' => ['id' => $s->customer_id, 'name' => $s->customerName()],
             'vehicle' => ['id' => $s->stock_entry_id, 'title' => $s->vehicleTitle(), 'plate' => $s->snapshot['vehicle']['plate'] ?? $s->stockEntry?->vehicle?->plate],
             'can_open' => $canOpen,
-            'documents' => $s->documents->map(fn (Document $d) => [
+            'contract' => $s->contract ? [
+                'signed' => $s->contract->isSigned(),
+                'total' => $showPrice ? Money::format($s->listingTotalCents()) : null,
+                'url' => $canOpen ? route('gestionale.sales.contract.show', [$s, $s->contract->isSigned() ? 'firmato' : 'generato'], false) : null,
+            ] : null,
+            'documents' => $s->documents->reject(fn (Document $d) => $d->category->isManaged())->map(fn (Document $d) => [
                 'id' => $d->id,
                 'name' => $d->original_name,
                 'description' => $d->description,

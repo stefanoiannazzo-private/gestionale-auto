@@ -90,7 +90,7 @@ class CustomerController extends Controller
             ],
             // Si popola con la Fase 6: una riga per pratica, con veicolo, data, prezzo (se autorizzato), stato e documenti.
             // Una riga per pratica, con il proprio veicolo e i propri allegati (gli stessi record visti dal veicolo).
-            'sales' => $customer->sales()->with(['documents', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model'])->get()
+            'sales' => $customer->sales()->with(['documents', 'contract', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model'])->get()
                 ->map(fn (Sale $s) => SalePresenter::history($s, $canSales, $canSales || $user->hasPermission(Permission::EconomicsView)))->values(),
             'salesAvailable' => true,
             'canSales' => $canSales,
@@ -144,6 +144,8 @@ class CustomerController extends Controller
             'contact_name' => $c->contact_name,
             'vat_number' => $c->vat_number,
             'tax_code' => $c->tax_code,
+            'birth_place' => $c->birth_place,
+            'birth_date' => $c->birth_date?->toDateString(),
             'email' => $c->email,
             'phone' => $c->phone,
             'domicile_same_as_residence' => $c->domicile_same_as_residence,
@@ -183,6 +185,8 @@ class CustomerController extends Controller
             'contact_name' => ['nullable', 'string', 'max:255'],
             'vat_number' => [Rule::requiredIf(! $isPrivate), 'nullable', 'string', 'max:20', $this->rule(fn ($v) => ItalianIds::isValidVat($v), 'La partita IVA non è valida.')],
             'tax_code' => ['nullable', 'string', 'max:16', $this->rule(fn ($v) => ItalianIds::isValidTaxCode($v), 'Il codice fiscale non è valido.')],
+            'birth_place' => ['nullable', 'string', 'max:120'],
+            'birth_date' => ['nullable', 'date', 'before:today', 'after:1900-01-01'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9 +().\/-]+$/'],
             'domicile_same_as_residence' => ['boolean'],
@@ -200,7 +204,7 @@ class CustomerController extends Controller
             'phone.regex' => 'Numero di telefono non valido.',
         ], [
             'first_name' => 'nome', 'last_name' => 'cognome', 'company_name' => 'ragione sociale',
-            'vat_number' => 'partita IVA', 'tax_code' => 'codice fiscale',
+            'vat_number' => 'partita IVA', 'tax_code' => 'codice fiscale', 'birth_place' => 'luogo di nascita', 'birth_date' => 'data di nascita',
         ]);
         $data['domicile_same_as_residence'] = $isPrivate ? $request->boolean('domicile_same_as_residence', true) : true;
 

@@ -18,7 +18,7 @@ class Customer extends Model
 
     protected $fillable = [
         'kind', 'first_name', 'last_name', 'company_name', 'contact_name', 'vat_number',
-        'tax_code', 'email', 'phone', 'domicile_same_as_residence', 'notes',
+        'tax_code', 'birth_place', 'birth_date', 'email', 'phone', 'domicile_same_as_residence', 'notes',
     ];
 
     protected $attributes = ['domicile_same_as_residence' => true];
@@ -29,6 +29,7 @@ class Customer extends Model
             'kind' => CustomerKind::class,
             'domicile_same_as_residence' => 'boolean',
             'archived_at' => 'datetime',
+            'birth_date' => 'date',
         ];
     }
 
