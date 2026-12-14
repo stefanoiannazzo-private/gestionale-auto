@@ -107,6 +107,18 @@ Senza cron, le attività di recupero (eventi di pubblicazione da ritentare) gira
 ogni 10 minuti. Si attiva creando la variabile `ARUBA_ATTIVO` con valore `si` dopo il primo rilascio.
 Le code girano già subito nella richiesta (`QUEUE_CONNECTION=sync`).
 
+## Diagnosi
+
+Actions › **diagnosi-aruba** › Run workflow mostra gli ultimi errori registrati dall'applicazione sul server,
+ripuliti da host, utenti, nomi del database, percorsi e IP (i log di GitHub di un repository pubblico sono visibili a tutti).
+
+## Stato al 14/12/2026
+
+Primo rilascio completato: PHP 8.3.37, MySQL 8.4, limiti di caricamento 32 MB da `.user.ini`, https riconosciuto.
+Rivenditore Davide Gallo Garage creato e attivo (`www.davidegallogarage.it` principale, `davidegallogarage.it`
+secondario), superadmin creato, invito consegnato al titolare, `ARUBA_ATTIVO=si` (attività ogni 10 minuti).
+Email non ancora configurate (`MAIL_PASSWORD` assente: i messaggi finiscono nel log).
+
 ## 7. Rilasci successivi e copie di sicurezza
 
 - Ogni aggiornamento: Actions › deploy-aruba › Run workflow (senza spunta superadmin). I dati non vengono toccati.
