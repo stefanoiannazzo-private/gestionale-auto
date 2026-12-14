@@ -16,6 +16,7 @@ Ultimo aggiornamento: 13/12/2026, Fase 13 completata per tutto ciò che non rich
 - Fasi 10–12 (portali) bloccate: mancano specifiche e accessi. F13.1 completata: bacheca con indicatori di stock, attività da fare, richieste, lavorazioni in ritardo, problemi di sincronizzazione, veicoli fermi da più tempo e dati economici solo con permesso. 168 test passano.
 - F13.2–F13.5: scenari di collaudo §7 tutti coperti da test (checklist in `TASKS.md`), configurazione di produzione in `deploy/` (worker, cron, nginx, `.env` d'esempio, rilascio e rollback, backup e prova di ripristino verificati in locale), guide `MESSA_ONLINE.md` e `GUIDA_UTENTE.md`. 174 test passano.
 - Schermate desktop/mobile verificate con Chrome headless (anche superadmin dopo il login).
+- Superadmin › Statistiche (`/admin/statistiche`): statistiche di mercato aggregate (PlatformStatsService riusa ReportService per tenant). Periodo condiviso in `App\Support\ReportPeriod`.
 - Non verificato: invio email reale (nessun SMTP configurato); verificato solo con `Mail::fake`.
 
 ## Come riprendere

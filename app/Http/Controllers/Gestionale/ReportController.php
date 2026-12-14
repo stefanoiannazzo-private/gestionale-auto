@@ -7,6 +7,7 @@ use App\Models\BusinessCost;
 use App\Services\Audit\AuditLogger;
 use App\Services\Reports\ReportService;
 use App\Support\Money;
+use App\Support\ReportPeriod;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -155,29 +156,7 @@ class ReportController extends Controller
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable, 2: string} */
     private function period(Request $request, string $default = '12mesi'): array
     {
-        $preset = (string) $request->query('periodo', $default);
-        $today = CarbonImmutable::today();
-        $parse = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? CarbonImmutable::parse($v) : null;
-
-        [$from, $to] = match ($preset) {
-            'anno' => [$today->startOfYear(), $today->endOfYear()->startOfDay()],
-            'anno_scorso' => [$today->subYear()->startOfYear(), $today->subYear()->endOfYear()->startOfDay()],
-            'mese' => [$today->startOfMonth(), $today->endOfMonth()->startOfDay()],
-            'personalizzato' => [$parse($request->query('dal')) ?? $today->subMonths(11)->startOfMonth(), $parse($request->query('al')) ?? $today],
-            default => [$today->subMonths(11)->startOfMonth(), $today->endOfMonth()->startOfDay()],
-        };
-        if (! in_array($preset, ['anno', 'anno_scorso', 'mese', 'personalizzato'], true)) {
-            $preset = '12mesi';
-        }
-        if ($to->lt($from)) {
-            [$from, $to] = [$to, $from];
-        }
-        // Al massimo tre anni per richiesta.
-        if ($from->diffInMonths($to) > 35) {
-            $from = $to->subMonths(35)->startOfMonth();
-        }
-
-        return [$from, $to, $preset];
+        return ReportPeriod::fromRequest($request, $default);
     }
 
     private function moneyQuery(mixed $value): ?int

@@ -27,6 +27,7 @@ Route::middleware(['central', 'noindex'])->prefix('admin')->name('admin.')->grou
 
         // Vista di piattaforma: dati di tutti i rivenditori (sola lettura).
         Route::get('panoramica', [Admin\PlatformDataController::class, 'overview'])->name('platform.overview');
+        Route::get('statistiche', Admin\PlatformStatsController::class)->name('platform.statistics');
         Route::get('veicoli', [Admin\PlatformDataController::class, 'vehicles'])->name('platform.vehicles');
         Route::get('clienti', [Admin\PlatformDataController::class, 'customers'])->name('platform.customers');
         Route::get('pratiche', [Admin\PlatformDataController::class, 'sales'])->name('platform.sales');

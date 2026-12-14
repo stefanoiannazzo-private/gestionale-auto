@@ -140,3 +140,6 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 | 11 | Home reale, cambio prezzo non riporta in cima, filtri fissi su desktop e accessibili su mobile | done | `SpecScenariosTest::scenario_7_and_11`, `SiteTest`; filtri verificati con Chrome (pannello fermo a 96 px durante lo scroll, schermate Fase 9) |
 | 12 | Riservatezza di HTML, JSON, sitemap, file pubblici | done | `SiteTest::public_pages_never_expose…`, `SpecScenariosTest::scenario_12`, `DashboardTest::operator_never_receives_economics` |
 | 13 | Arresto dopo conferma e prima del job: ripresa dall'outbox | done | `SpecScenariosTest::scenario_13`, `SaleTest::outbox_events…` |
+
+## Statistiche di mercato del superadmin (14/12/2026)
+- [x] `/admin/statistiche`: indicatori aggregati di tutti i rivenditori con filtro per rivenditore, periodo e tipo (auto/moto); riassunto in parole, grafici a colonne e confronto tra rivenditori. Le vendite riusano `ReportService` nel contesto di ogni tenant (`PlatformStatsService`); ingressi, stock e richieste con query dirette per `tenant_id`. Test in `tests/Feature/Platform/PlatformStatsTest.php`.

@@ -6,6 +6,7 @@ import type { SharedProps } from '../types';
 
 const NAV = [
     { href: '/admin/panoramica', label: 'Panoramica' },
+    { href: '/admin/statistiche', label: 'Statistiche' },
     { href: '/admin/tenants', label: 'Rivenditori' },
     { href: '/admin/veicoli', label: 'Veicoli' },
     { href: '/admin/clienti', label: 'Clienti' },
