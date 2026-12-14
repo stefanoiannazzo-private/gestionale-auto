@@ -187,6 +187,15 @@ Route::middleware(['tenant.host', 'noindex'])
                 });
             });
 
+            // Statistiche e bilancio: dati economici, solo con economics.view.
+            Route::middleware('can:economics.view')->group(function () {
+                Route::get('statistiche', [Gestionale\ReportController::class, 'statistics'])->name('reports.statistics');
+                Route::get('bilancio', [Gestionale\ReportController::class, 'balance'])->name('reports.balance');
+                Route::post('bilancio/costi', [Gestionale\ReportController::class, 'storeCost'])->name('reports.costs.store');
+                Route::put('bilancio/costi/{cost}', [Gestionale\ReportController::class, 'updateCost'])->whereNumber('cost')->name('reports.costs.update');
+                Route::delete('bilancio/costi/{cost}', [Gestionale\ReportController::class, 'destroyCost'])->whereNumber('cost')->name('reports.costs.destroy');
+            });
+
             Route::middleware('can:sales.manage')->get('contratti', [Gestionale\ContractController::class, 'index'])->name('contracts.index');
 
             Route::middleware('can:publications.manage')->group(function () {
