@@ -1,8 +1,8 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { Button, Field } from './ui';
 
-export default function LoginForm({ action, remember = false }: { action: string; remember?: boolean }) {
+export default function LoginForm({ action, remember = false, forgotHref }: { action: string; remember?: boolean; forgotHref?: string }) {
     const form = useForm({ email: '', password: '', remember: false });
 
     function submit(e: FormEvent) {
@@ -30,6 +30,13 @@ export default function LoginForm({ action, remember = false }: { action: string
                 onChange={(e) => form.setData('password', e.target.value)}
                 error={form.errors.password}
             />
+            {forgotHref && (
+                <p className="-mt-2 text-right text-sm">
+                    <Link href={forgotHref} className="text-brand-800 hover:underline">
+                        Password dimenticata?
+                    </Link>
+                </p>
+            )}
             {remember && (
                 <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" checked={form.data.remember} onChange={(e) => form.setData('remember', e.target.checked)} />

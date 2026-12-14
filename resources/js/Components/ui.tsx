@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import type React from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 export function cx(...classes: Array<string | false | null | undefined>): string {
     return classes.filter(Boolean).join(' ');
@@ -29,24 +29,43 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: ReactNode };
 
-export function Field({ label, error, hint, className, ...props }: FieldProps) {
+export function Field({ label, error, hint, className, type, ...props }: FieldProps) {
     const id = useId();
+    const [visible, setVisible] = useState(false);
+    const isPassword = type === 'password';
     const describedBy = [error ? `${id}-error` : null, hint ? `${id}-hint` : null].filter(Boolean).join(' ') || undefined;
     return (
         <div className={className}>
             <label htmlFor={id} className="block text-sm font-medium text-neutral-800">
                 {label}
             </label>
-            <input
-                id={id}
-                {...props}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={describedBy}
-                className={cx(
-                    'mt-1 block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm',
-                    error ? 'border-red-600' : 'border-neutral-300',
+            <div className={cx('relative', 'mt-1')}>
+                <input
+                    id={id}
+                    type={isPassword && visible ? 'text' : type}
+                    {...props}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={describedBy}
+                    className={cx(
+                        'block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm',
+                        isPassword && 'pr-11',
+                        error ? 'border-red-600' : 'border-neutral-300',
+                    )}
+                />
+                {isPassword && (
+                    <button
+                        type="button"
+                        onClick={() => setVisible((v) => !v)}
+                        aria-label={visible ? 'Nascondi password' : 'Mostra password'}
+                        aria-pressed={visible}
+                        aria-controls={id}
+                        title={visible ? 'Nascondi password' : 'Mostra password'}
+                        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-neutral-500 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-brand-700"
+                    >
+                        <EyeIcon off={visible} />
+                    </button>
                 )}
-            />
+            </div>
             {hint && (
                 <p id={`${id}-hint`} className="mt-1 text-xs text-neutral-500">
                     {hint}
@@ -58,6 +77,16 @@ export function Field({ label, error, hint, className, ...props }: FieldProps) {
                 </p>
             )}
         </div>
+    );
+}
+
+function EyeIcon({ off }: { off: boolean }) {
+    return (
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            {off && <path d="M3 3l18 18" />}
+        </svg>
     );
 }
 
