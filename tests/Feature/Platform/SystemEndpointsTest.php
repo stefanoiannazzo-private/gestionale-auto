@@ -71,4 +71,20 @@ class SystemEndpointsTest extends TestCase
         $this->assertStringNotContainsString('10.1.2.3', $other);
         $this->assertStringNotContainsString(base_path(), $other);
     }
+
+    public function test_recent_errors_are_listed_without_configuration_data(): void
+    {
+        config(['platform.system_token' => self::TOKEN, 'database.connections.mysql.host' => 'db-segreto.esempio.test']);
+        $log = storage_path('logs/test-ultimi-errori.log');
+        file_put_contents($log, "[2026-12-14 10:00:00] production.ERROR: Connessione a db-segreto.esempio.test fallita {\"exception\":\"x\"}\n");
+        touch($log, time() + 60);
+        try {
+            $errors = $this->sys('ultimi-errori')->assertOk()->json('errors');
+            $this->assertStringContainsString('Connessione a *** fallita', $errors[0]);
+            $this->assertStringNotContainsString('db-segreto', implode(' ', $errors));
+        } finally {
+            unlink($log);
+        }
+        $this->sys('ultimi-errori', [], 'sbagliata')->assertNotFound();
+    }
 }

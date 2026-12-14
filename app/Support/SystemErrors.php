@@ -27,7 +27,38 @@ final class SystemErrors
         return class_basename($e).': '.self::clean($e->getMessage());
     }
 
-    private static function clean(string $message): string
+    /**
+     * Ultimi errori registrati nei log dell'applicazione (solo la riga del messaggio, ripulita).
+     *
+     * @return list<string>
+     */
+    public static function recent(int $limit = 5): array
+    {
+        $files = glob(storage_path('logs/*.log')) ?: [];
+        usort($files, fn ($a, $b) => filemtime($b) <=> filemtime($a));
+        $found = [];
+        foreach (array_slice($files, 0, 2) as $file) {
+            $size = filesize($file) ?: 0;
+            $handle = fopen($file, 'r');
+            if ($handle === false) {
+                continue;
+            }
+            fseek($handle, max(0, $size - 400_000));
+            $chunk = (string) stream_get_contents($handle);
+            fclose($handle);
+            preg_match_all('/^\[([0-9: -]+)\] \w+\.(?:ERROR|CRITICAL|ALERT|EMERGENCY): (.*?)(?: \{"|$)/m', $chunk, $m, PREG_SET_ORDER);
+            foreach (array_reverse($m) as $row) {
+                $found[] = $row[1].' — '.self::clean($row[2]);
+                if (count($found) >= $limit) {
+                    return $found;
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    public static function clean(string $message): string
     {
         $secrets = array_filter([
             (string) config('database.connections.mysql.host'),

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PlatformAdmin;
 use App\Services\Audit\AuditLogger;
 use App\Services\Outbox\OutboxDispatcher;
+use App\Support\SystemErrors;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -71,6 +72,14 @@ class SystemController extends Controller
         }
 
         return response()->json(['ok' => true, 'outbox' => $result]);
+    }
+
+    /** Ultimi errori dei log, ripuliti da host, utenti, percorsi e IP (i log di GitHub possono essere pubblici). */
+    public function recentErrors(Request $request): JsonResponse
+    {
+        $this->authorizeToken($request);
+
+        return response()->json(['ok' => true, 'errors' => SystemErrors::recent()]);
     }
 
     /** Primo superadmin, solo se non ne esiste ancora nessuno. La password arriva da un segreto di GitHub. */

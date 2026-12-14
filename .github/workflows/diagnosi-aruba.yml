@@ -1,0 +1,17 @@
+name: diagnosi-aruba
+
+# Mostra gli ultimi errori registrati dall'applicazione sull'hosting (ripuliti da host, utenti, percorsi e IP).
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnosi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ultimi errori
+        env:
+          TOKEN: ${{ secrets.SYSTEM_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://www.davidegallogarage.it' }}
+        run: |
+          curl -sS --max-time 60 -X POST --data-urlencode "token=$TOKEN" -H 'Accept: application/json' "$SITE_URL/_sistema/ultimi-errori" | python3 -m json.tool
