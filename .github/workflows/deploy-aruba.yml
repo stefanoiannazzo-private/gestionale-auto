@@ -98,6 +98,7 @@ jobs:
           # aggiornare la variabile FTP_CERT_FINGERPRINT dopo averla verificata.
           FTP_CERT_FINGERPRINT: ${{ vars.FTP_CERT_FINGERPRINT || 'A5:25:95:FD:B0:77:AC:F8:8E:24:37:CE:3A:C9:E7:97:42:F5:99:C0' }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_DIR: ${{ vars.FTP_DIR }}
           LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           [ -n "$FTP_USERNAME" ] && [ -n "$LFTP_PASSWORD" ] || { echo "::error::Mancano FTP_USERNAME o FTP_PASSWORD"; exit 1; }
@@ -105,21 +106,32 @@ jobs:
           D="$RUNNER_TEMP/dist"
           # La password passa da LFTP_PASSWORD (--env-password), mai sulla riga di comando.
           # Comandi in un file: niente virgolette (lftp le terrebbe nei nomi), percorsi senza spazi.
-          cat > "$RUNNER_TEMP/ftp.lftp" <<LFTP
+          cat > "$RUNNER_TEMP/ftp-base.lftp" <<LFTP
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           set ssl:verify-certificate/$FTP_CERT_FINGERPRINT no
           set net:max-retries 3
           set net:timeout 30
           set ftp:passive-mode true
+          set cmd:fail-exit true
           open --env-password -u $FTP_USERNAME $FTP_HOST
-          mkdir -p -f laravel
-          put -O laravel $D/laravel/.htaccess -o .htaccess
-          put -O laravel $RUNNER_TEMP/env -o .env
-          put $D/_installa.php -o _installa.php
-          put -O laravel $RUNNER_TEMP/_rilascio.zip -o _rilascio.zip
-          bye
           LFTP
+          # Cartella del sito: su Aruba la radice web è di solito www.<dominio>/ dentro lo spazio FTP.
+          { cat "$RUNNER_TEMP/ftp-base.lftp"; echo "cls -1 --classify"; } > "$RUNNER_TEMP/ftp-ls.lftp"
+          LISTING="$(lftp -f "$RUNNER_TEMP/ftp-ls.lftp")"
+          echo "Contenuto della radice FTP:"; echo "$LISTING"
+          DIR="${FTP_DIR:-}"
+          if [ -z "$DIR" ] && echo "$LISTING" | grep -qx "www.$DOMAIN/"; then DIR="www.$DOMAIN"; fi
+          echo "Cartella del sito: /${DIR}"
+          { cat "$RUNNER_TEMP/ftp-base.lftp"
+            [ -n "$DIR" ] && echo "cd $DIR"
+            echo "mkdir -p -f laravel || echo cartella-laravel-presente"
+            echo "put -O laravel $D/laravel/.htaccess -o .htaccess"
+            echo "put -O laravel $RUNNER_TEMP/env -o .env"
+            echo "put $D/_installa.php -o _installa.php"
+            echo "put -O laravel $RUNNER_TEMP/_rilascio.zip -o _rilascio.zip"
+            echo "bye"
+          } > "$RUNNER_TEMP/ftp.lftp"
           echo | openssl s_client -starttls ftp -connect "$FTP_HOST:21" 2>/dev/null | openssl x509 -noout -subject -enddate -fingerprint -sha1 || true
           lftp -f "$RUNNER_TEMP/ftp.lftp"
 
