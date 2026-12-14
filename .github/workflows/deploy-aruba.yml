@@ -100,15 +100,21 @@ jobs:
           sudo apt-get install -y -qq lftp > /dev/null
           D="$RUNNER_TEMP/dist"
           # La password passa da LFTP_PASSWORD (--env-password), mai sulla riga di comando.
-          lftp -e "
-            set ftp:ssl-allow true; set net:max-retries 3; set net:timeout 30; set ftp:passive-mode true;
-            open --env-password -u \"$FTP_USERNAME\" \"$FTP_HOST\";
-            mkdir -p -f laravel;
-            put -O laravel \"$D/laravel/.htaccess\" -o .htaccess;
-            put -O laravel \"$RUNNER_TEMP/env\" -o .env;
-            put \"$D/_installa.php\" -o _installa.php;
-            put -O laravel \"$RUNNER_TEMP/_rilascio.zip\" -o _rilascio.zip;
-            bye"
+          # Comandi in un file: niente virgolette (lftp le terrebbe nei nomi), percorsi senza spazi.
+          cat > "$RUNNER_TEMP/ftp.lftp" <<LFTP
+          set ftp:ssl-allow true
+          set net:max-retries 3
+          set net:timeout 30
+          set ftp:passive-mode true
+          open --env-password -u $FTP_USERNAME $FTP_HOST
+          mkdir -p -f laravel
+          put -O laravel $D/laravel/.htaccess -o .htaccess
+          put -O laravel $RUNNER_TEMP/env -o .env
+          put $D/_installa.php -o _installa.php
+          put -O laravel $RUNNER_TEMP/_rilascio.zip -o _rilascio.zip
+          bye
+          LFTP
+          lftp -f "$RUNNER_TEMP/ftp.lftp"
 
       - name: Installazione sul server
         env:
