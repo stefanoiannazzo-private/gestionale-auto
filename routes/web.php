@@ -48,6 +48,11 @@ Route::middleware(['tenant.host', 'noindex'])
     ->prefix(config('platform.gestionale_path'))
     ->name('gestionale.')
     ->group(function () {
+        // App installabile: accessibili anche prima dell'accesso (pagina di login installabile).
+        Route::get('manifest.webmanifest', [Gestionale\PwaController::class, 'manifest'])->name('pwa.manifest');
+        Route::get('sw.js', [Gestionale\PwaController::class, 'serviceWorker'])->name('pwa.sw');
+        Route::get('offline', [Gestionale\PwaController::class, 'offline'])->name('pwa.offline');
+
         Route::middleware('guest:web')->group(function () {
             Route::get('login', [Gestionale\AuthController::class, 'create'])->name('login');
             Route::post('login', [Gestionale\AuthController::class, 'store'])->name('login.store');
