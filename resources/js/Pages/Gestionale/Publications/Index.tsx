@@ -47,8 +47,13 @@ export default function Index({ publications, filters, stateOptions, channels }:
                 <Card
                     title="Stato per veicolo e canale"
                     actions={
-                        <div className="flex gap-2">
-                            <select aria-label="Filtra per canale" value={filters.canale ?? ''} onChange={(e) => apply({ canale: e.target.value })} className="rounded-md border border-neutral-300 px-2 py-1 text-sm">
+                        <div className="flex flex-wrap gap-2">
+                            <select
+                                aria-label="Filtra per canale"
+                                value={filters.canale ?? ''}
+                                onChange={(e) => apply({ canale: e.target.value })}
+                                className="rounded-md border border-neutral-300 px-2 py-1 text-sm"
+                            >
                                 <option value="">Tutti i canali</option>
                                 {channels
                                     .filter((c) => c.status !== 'not_configured')
@@ -58,7 +63,12 @@ export default function Index({ publications, filters, stateOptions, channels }:
                                         </option>
                                     ))}
                             </select>
-                            <select aria-label="Filtra per stato" value={filters.stato ?? ''} onChange={(e) => apply({ stato: e.target.value })} className="rounded-md border border-neutral-300 px-2 py-1 text-sm">
+                            <select
+                                aria-label="Filtra per stato"
+                                value={filters.stato ?? ''}
+                                onChange={(e) => apply({ stato: e.target.value })}
+                                className="rounded-md border border-neutral-300 px-2 py-1 text-sm"
+                            >
                                 <option value="">Tutti gli stati</option>
                                 {stateOptions.map((o) => (
                                     <option key={o.value} value={o.value}>

@@ -18,3 +18,16 @@
     outline: 2px solid var(--color-brand-700);
     outline-offset: 2px;
 }
+
+/*
+ * iPhone: con campi sotto i 16px Safari ingrandisce la pagina quando si tocca un campo e
+ * resta ingrandita (pagina tagliata a destra, barra in basso che si sposta). Su telefono i
+ * campi usano quindi 16px.
+ */
+@media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}

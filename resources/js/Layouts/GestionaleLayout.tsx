@@ -360,7 +360,7 @@ export default function GestionaleLayout({ children, title, actions }: { childre
                 </div>
             </aside>
 
-            <div className="min-w-0">
+            <div className="min-w-0 overflow-x-clip">
                 <UpdateBanner url={`${gestionalePath}/versione`} />
                 <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur">
                     <div className="flex items-center justify-between gap-4 px-4 py-3">

@@ -28,7 +28,7 @@ class PublicationController extends Controller
         $channel = $request->query('canale');
         $channels = $this->registry->all();
 
-        $rows = Publication::query()->with(['stockEntry.vehicle.make', 'stockEntry.vehicle.model', 'stockEntry.photos'])
+        $rows = Publication::query()->with(['stockEntry.vehicle.make', 'stockEntry.vehicle.model', 'stockEntry.photos', 'approver'])
             ->when(in_array($state, array_column(PublicationState::cases(), 'value'), true), fn ($q) => $q->where('state', $state))
             ->when(isset($channels[$channel]), fn ($q) => $q->where('channel', $channel))
             ->orderByRaw("FIELD(state, 'error', 'pending_publish', 'pending_removal', 'published', 'removed')")

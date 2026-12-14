@@ -18,11 +18,7 @@ export function Button({ variant = 'primary', className, ...props }: ButtonProps
     return (
         <button
             {...props}
-            className={cx(
-                'inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60',
-                styles,
-                className,
-            )}
+            className={cx('inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60', styles, className)}
         />
     );
 }
@@ -46,11 +42,7 @@ export function Field({ label, error, hint, className, type, ...props }: FieldPr
                     {...props}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={describedBy}
-                    className={cx(
-                        'block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm',
-                        isPassword && 'pr-11',
-                        error ? 'border-red-600' : 'border-neutral-300',
-                    )}
+                    className={cx('block w-full rounded-md border bg-white px-3 py-2 text-sm shadow-sm', isPassword && 'pr-11', error ? 'border-red-600' : 'border-neutral-300')}
                 />
                 {isPassword && (
                     <button
@@ -103,12 +95,7 @@ export function Select({ label, error, options, className, ...props }: SelectPro
             <label htmlFor={id} className="block text-sm font-medium text-neutral-800">
                 {label}
             </label>
-            <select
-                id={id}
-                {...props}
-                aria-invalid={error ? true : undefined}
-                className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm"
-            >
+            <select id={id} {...props} aria-invalid={error ? true : undefined} className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm">
                 {options.map((o) => (
                     <option key={o.value} value={o.value}>
                         {o.label}
@@ -122,9 +109,9 @@ export function Select({ label, error, options, className, ...props }: SelectPro
 
 export function Card({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) {
     return (
-        <section className="rounded-lg border border-neutral-200 bg-white shadow-sm">
+        <section className="min-w-0 rounded-lg border border-neutral-200 bg-white shadow-sm">
             {(title || actions) && (
-                <header className="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-3">
+                <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-neutral-200 px-5 py-3">
                     {title && <h2 className="text-base font-semibold">{title}</h2>}
                     {actions}
                 </header>
@@ -167,11 +154,7 @@ const statusStyles: Record<string, string> = {
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
-    return (
-        <span className={cx('inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold', statusStyles[status] ?? 'bg-neutral-100')}>
-            {label}
-        </span>
-    );
+    return <span className={cx('inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold', statusStyles[status] ?? 'bg-neutral-100')}>{label}</span>;
 }
 
 type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; error?: string; hint?: ReactNode };
