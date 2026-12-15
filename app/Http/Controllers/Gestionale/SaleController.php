@@ -19,6 +19,7 @@ use App\Services\Costs\CostService;
 use App\Services\Sales\SaleException;
 use App\Services\Sales\SaleService;
 use App\Services\Vehicles\DocumentService;
+use App\Services\Vehicles\MakeCatalog;
 use App\Support\Money;
 use App\Support\Tenancy\TenantContext;
 use App\Support\Tenancy\TenantStorage;
@@ -357,9 +358,11 @@ class SaleController extends Controller
                     ->where('editorial_status', '<>', EditorialStatus::Archived->value)
                     ->when($entryId, fn ($q) => $q->orWhere('id', $entryId)))
                 ->orderByDesc('id')->limit(500)->get()
-                ->map(fn (StockEntry $e) => ['value' => (string) $e->id, 'label' => $e->displayTitle().($e->vehicle->plate ? ' · '.$e->vehicle->plate : ''), 'base_price' => Money::format($e->base_price_cents)])
+                ->map(fn (StockEntry $e) => ['value' => (string) $e->id, 'label' => $e->optionLabel(), 'base_price' => Money::format($e->base_price_cents)])
                 ->values(),
             'customers' => $this->customerOptions($sale?->customer_id ?? ($preset['customer_id'] ?? null)),
+            // Marche e modelli per la creazione al volo del veicolo (solo con vehicles.manage).
+            'catalog' => request()->user()?->hasPermission(Permission::VehiclesManage) ? app(MakeCatalog::class)->forForm() : null,
         ]);
     }
 
@@ -369,7 +372,7 @@ class SaleController extends Controller
         return Customer::query()
             ->where(fn ($q) => $q->whereNull('archived_at')->when($includeId, fn ($q) => $q->orWhere('id', $includeId)))
             ->orderByRaw('COALESCE(company_name, last_name)')->orderBy('first_name')->limit(2000)->get()
-            ->map(fn (Customer $c) => ['value' => (string) $c->id, 'label' => $c->displayName().($c->vat_number ? ' · P.IVA '.$c->vat_number : ($c->tax_code ? ' · '.$c->tax_code : ''))])
+            ->map(fn (Customer $c) => ['value' => (string) $c->id, 'label' => $c->optionLabel()])
             ->values()->all();
     }
 

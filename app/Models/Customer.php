@@ -61,6 +61,12 @@ class Customer extends Model
             : trim($this->last_name.' '.$this->first_name);
     }
 
+    /** Etichetta usata nelle ricerche a tendina (es. nuova pratica di vendita). */
+    public function optionLabel(): string
+    {
+        return $this->displayName().($this->vat_number ? ' · P.IVA '.$this->vat_number : ($this->tax_code ? ' · '.$this->tax_code : ''));
+    }
+
     public function scopeActive(Builder $query): void
     {
         $query->whereNull('archived_at');
