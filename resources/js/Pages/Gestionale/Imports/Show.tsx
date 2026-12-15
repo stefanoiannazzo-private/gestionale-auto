@@ -17,7 +17,6 @@ type Details = {
     fees: Array<{ description: string; amount: string | null; reverse_charge: boolean }>;
     fees_total: string | null;
     total: string | null;
-    fees_addable: boolean;
 };
 type Match = { vehicle_id: number; by: 'telaio' | 'targa'; title: string; open_entry_id: number | null; current: Record<string, string> };
 type Props = {
@@ -161,8 +160,6 @@ export default function Show({ import: imp, fields, matches, types, catalog }: P
                             vinMatch={vinMatch}
                             initialMode={initialMode}
                             initialTarget={initialTarget}
-                            feesAddable={imp.details?.fees_addable ?? false}
-                            feesTotal={imp.details?.fees_total ?? null}
                         />
                     )}
                 </div>
@@ -180,8 +177,6 @@ function ReviewForm({
     vinMatch,
     initialMode,
     initialTarget,
-    feesAddable,
-    feesTotal,
 }: {
     base: string;
     fields: FieldRow[];
@@ -191,8 +186,6 @@ function ReviewForm({
     vinMatch: boolean;
     initialMode: Mode;
     initialTarget: string;
-    feesAddable: boolean;
-    feesTotal: string | null;
 }) {
     const initialValues = Object.fromEntries(fields.map((f) => [f.key, f.value]));
     const target = (mode: Mode, id: string) => matches.find((m) => String(mode === 'update' ? m.open_entry_id : m.vehicle_id) === id);
@@ -217,7 +210,6 @@ function ReviewForm({
     const models = makes.find((m) => m.name.toLowerCase() === (v.make ?? '').toLowerCase())?.models ?? [];
     const plateOnly = matches.length > 0 && !vinMatch;
     const [differentVehicle, setDifferentVehicle] = useState(false);
-    const [addFees, setAddFees] = useState(feesAddable);
     const current = mode === 'new' ? null : target(mode, targetId);
 
     function choose(nextMode: Mode, id: string) {
@@ -228,7 +220,7 @@ function ReviewForm({
 
     function submit(ev: FormEvent) {
         ev.preventDefault();
-        form.transform((d) => ({ ...d, mode, target_id: mode === 'new' ? null : targetId, apply: mode === 'new' ? [] : apply, ignore_plate_match: differentVehicle, add_fees: feesAddable && addFees }));
+        form.transform((d) => ({ ...d, mode, target_id: mode === 'new' ? null : targetId, apply: mode === 'new' ? [] : apply, ignore_plate_match: differentVehicle }));
         form.post(`${base}/conferma`, { preserveScroll: true });
     }
 
@@ -344,15 +336,6 @@ function ReviewForm({
                 {e.target_id && <p className="mt-2 text-sm text-red-700">{e.target_id}</p>}
             </Card>
 
-            {feesAddable && (
-                <label className="flex items-start gap-2 rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm">
-                    <input type="checkbox" className="mt-1" checked={addFees} onChange={(x) => setAddFees(x.target.checked)} />
-                    <span>
-                        Registra le commissioni AUTO1{feesTotal ? ` (${feesTotal} €)` : ''} come spese del veicolo
-                        <span className="block text-xs text-neutral-600">Una voce per commissione, fornitore AUTO1, senza IVA (inversione contabile). Le ritrovi in Costi e entrano nel margine.</span>
-                    </span>
-                </label>
-            )}
 
             <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={form.processing || (mode === 'new' && plateOnly && !differentVehicle)}>
@@ -397,6 +380,7 @@ function ContractSummary({ details: d }: { details: Details }) {
                 {d.fees.map((f) => row(f.description, f.amount ? `${f.amount} €${f.reverse_charge ? ' · inversione contabile' : ''}` : 'non leggibile'))}
                 {row('Totale da pagare', d.total ? `${d.total} €` : null)}
             </dl>
+            {d.total && <p className="mt-3 text-xs text-neutral-600">Il prezzo di acquisto proposto è il totale del contratto: veicolo più commissioni AUTO1.</p>}
         </Card>
     );
 }

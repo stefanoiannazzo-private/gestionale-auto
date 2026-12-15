@@ -51,7 +51,7 @@ export default function Index({ imports, filters, statusOptions, ocrActive, limi
                     </p>
                     <div className="mb-4 space-y-1.5 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
                         <p>
-                            <strong>Contratto AUTO1:</strong> viene riconosciuto da solo. Compila marca, modello, versione, telaio, targa, chilometri, prima immatricolazione, data e prezzo di acquisto, e propone le commissioni AUTO1 come spese del veicolo.
+                            <strong>Contratto AUTO1:</strong> viene riconosciuto da solo. Compila marca, modello, versione, telaio, targa, chilometri, prima immatricolazione, data di acquisto e prezzo di acquisto, cioè il totale del contratto con le commissioni AUTO1 comprese.
                         </p>
                         <p>Altri documenti: vengono cercati solo telaio, targa, chilometri e data di immatricolazione, quando sono scritti in modo chiaro.</p>
                         <p>

@@ -2,24 +2,17 @@
 
 namespace App\Services\Imports;
 
-use App\Enums\CostCategory;
-use App\Enums\CostKind;
 use App\Enums\ImportStatus;
-use App\Enums\VatMode;
 use App\Jobs\ProcessDocumentImport;
-use App\Models\CostEntry;
 use App\Models\DocumentImport;
 use App\Models\StockEntry;
-use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\Audit\AuditLogger;
-use App\Services\Costs\CostService;
 use App\Services\Imports\Parsers\PurchaseDocumentParser;
 use App\Services\Vehicles\DocumentService;
 use App\Services\Vehicles\VehicleService;
 use App\Support\Tenancy\TenantStorage;
-use App\Support\Validation\ItalianIds;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -42,7 +35,6 @@ class DocumentImportService
         private readonly VehicleService $vehicles,
         private readonly DocumentService $documents,
         private readonly AuditLogger $audit,
-        private readonly CostService $costs,
     ) {}
 
     public function upload(UploadedFile $file, User $by): DocumentImport
@@ -197,7 +189,7 @@ class DocumentImportService
      * @param  array<string, mixed>  $values  valori rivisti dall'utente
      * @param  list<string>  $apply  per new_cycle/update: i campi da scrivere sulla scheda esistente
      */
-    public function confirm(DocumentImport $import, array $values, string $mode, ?int $targetId, array $apply, bool $ignorePlateMatch, User $by, bool $withEconomics, bool $addFees = false): StockEntry
+    public function confirm(DocumentImport $import, array $values, string $mode, ?int $targetId, array $apply, bool $ignorePlateMatch, User $by, bool $withEconomics): StockEntry
     {
         if (! $withEconomics) {
             $values = array_diff_key($values, array_flip(self::ECONOMIC_FIELDS));
@@ -205,7 +197,7 @@ class DocumentImportService
         }
         $values = array_filter(array_intersect_key($values, array_flip(self::FIELDS)), fn ($v) => $v !== null && $v !== '');
 
-        $result = DB::transaction(function () use ($import, $values, $mode, $targetId, $apply, $ignorePlateMatch, $by, $withEconomics, $addFees) {
+        $result = DB::transaction(function () use ($import, $values, $mode, $targetId, $apply, $ignorePlateMatch, $by, $withEconomics) {
             $locked = DocumentImport::query()->whereKey($import->id)->lockForUpdate()->firstOrFail();
             if (! $locked->status->isOpen()) {
                 throw new ImportException('Questa importazione è già stata confermata o scartata.');
@@ -217,7 +209,6 @@ class DocumentImportService
                 'update' => $this->updateOpen($targetId, $values, $apply, $by, $withEconomics),
                 default => throw new ImportException('Scegli come usare i dati del documento.'),
             };
-            $fees = $addFees && $withEconomics ? $this->addFees($entry, $locked, $values['purchase_date'] ?? null, $by) : 0;
 
             $locked->forceFill([
                 'status' => ImportStatus::Confirmed,
@@ -225,7 +216,7 @@ class DocumentImportService
                 'confirmed_at' => now(),
                 'confirmed_by' => $by->id,
             ])->save();
-            $this->audit->log('import.confirmed', $locked, ['mode' => $mode, 'stock_entry_id' => $entry->id, 'fields' => array_keys($mode === 'new' ? $values : array_intersect_key($values, array_flip($apply))), 'fees_added' => $fees]);
+            $this->audit->log('import.confirmed', $locked, ['mode' => $mode, 'stock_entry_id' => $entry->id, 'fields' => array_keys($mode === 'new' ? $values : array_intersect_key($values, array_flip($apply)))]);
 
             return [$locked, $entry];
         });
@@ -236,64 +227,6 @@ class DocumentImportService
         $locked->forceFill(['document_id' => $doc->id])->save();
 
         return $entry;
-    }
-
-    /** Commissioni del contratto (es. AUTO1) come spese del veicolo; una commissione già registrata non si duplica. */
-    private function addFees(StockEntry $entry, DocumentImport $import, ?string $date, User $by): int
-    {
-        $details = $import->details ?? [];
-        $fees = array_values(array_filter($details['fees'] ?? [], fn ($f) => ($f['amount_cents'] ?? null) !== null && $f['amount_cents'] > 0));
-        if ($fees === []) {
-            return 0;
-        }
-        $supplier = $this->supplierFor($details['supplier'] ?? null, $by);
-        $order = $details['order_number'] ?? null;
-        $added = 0;
-        foreach ($fees as $fee) {
-            $description = mb_substr('AUTO1 – '.$fee['description'].($order ? " (ordine {$order})" : ''), 0, 500);
-            $exists = CostEntry::query()->where('stock_entry_id', $entry->id)->where('description', $description)
-                ->where('amount_entered_cents', $fee['amount_cents'])->exists();
-            if ($exists) {
-                continue;
-            }
-            // Codice IVA «I»: inversione contabile, l'IVA si integra e si detrae; costo senza IVA.
-            $this->costs->saveCost($entry, null, [
-                'category' => CostCategory::Other->value,
-                'supplier_id' => $supplier?->id,
-                'description' => $description,
-                'incurred_on' => $date,
-                'kind' => CostKind::Actual->value,
-                'amount_cents' => (int) $fee['amount_cents'],
-                'vat_mode' => VatMode::NoVat->value,
-                'vat_rate_bp' => null,
-            ], $by);
-            $added++;
-        }
-
-        return $added;
-    }
-
-    /** @param  array{name?: string, vat_number?: string}|null  $data */
-    private function supplierFor(?array $data, User $by): ?Supplier
-    {
-        if (empty($data['name'])) {
-            return null;
-        }
-        $vat = ItalianIds::normalize($data['vat_number'] ?? null);
-        $bare = $vat !== null ? preg_replace('/^IT/', '', $vat) : null;
-        $found = Supplier::query()
-            ->where(fn ($q) => $q->when($vat, fn ($w) => $w->whereIn('vat_number', [$vat, $bare]))
-                ->orWhere('company_name', $data['name']))
-            ->orderBy('id')->first();
-        if ($found) {
-            return $found;
-        }
-        $supplier = new Supplier(['company_name' => $data['name'], 'vat_number' => $vat, 'country' => 'IT', 'notes' => 'Creato dall\'importazione del contratto di acquisto.']);
-        $supplier->created_by = $by->id;
-        $supplier->save();
-        $this->audit->log('supplier.created', $supplier);
-
-        return $supplier;
     }
 
     public function discard(DocumentImport $import): void

@@ -398,7 +398,7 @@ class DocumentImportTest extends TestCase
         // MySQL riordina le chiavi delle colonne JSON: si confrontano ordinate.
         $expected = [
             'make' => 'Fiat', 'model' => 'Panda', 'version' => '1.2 Easy', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'mileage_km' => 122781,
-            'registration_year' => 2007, 'registration_month' => 7, 'purchase_date' => '2026-10-26', 'purchase_price_cents' => 113300, 'type' => 'car',
+            'registration_year' => 2007, 'registration_month' => 7, 'purchase_date' => '2026-10-26', 'purchase_price_cents' => 222800, 'type' => 'car',
         ];
         $found = array_map(fn ($f) => $f['value'], $import->fields);
         ksort($expected);
@@ -412,7 +412,7 @@ class DocumentImportTest extends TestCase
             ->where('import.details.supplier', 'AUTO1 Car Trade S.r.l.')
             ->where('import.details.vehicle', '1.133,00')
             ->where('import.details.fees.2.description', "Commissione per l'asta")
-            ->where('import.details.fees_addable', true)
+            ->where('fields', fn ($f) => collect($f)->firstWhere('key', 'purchase_price')['value'] === '2228,00')
             ->where('import.can_read_in_browser', false));
     }
 
@@ -427,46 +427,40 @@ class DocumentImportTest extends TestCase
         $this->assertTrue($parser->supports($text));
         $r = $parser->parse($text);
 
-        $this->assertSame(['Fiat', 'Panda', '1.2 Easy', self::VIN, 'ZZ123ZZ', 122781, 2007, 13300],
+        $this->assertSame(['Fiat', 'Panda', '1.2 Easy', self::VIN, 'ZZ123ZZ', 122781, 2007, 47200],
             [$r->fields['make'], $r->fields['model'], $r->fields['version'], $r->fields['vin'], $r->fields['plate'], $r->fields['mileage_km'], $r->fields['registration_year'], $r->fields['purchase_price_cents']]);
+        // Prezzo di acquisto = totale del contratto (veicolo 133 + commissione 339).
         $this->assertSame([['description' => 'Servizi di gestione documentale', 'vat_key' => null, 'amount_cents' => 33900]], $r->details['fees']);
         $this->assertSame([], $r->warnings);
         $this->assertFalse($parser->supports(implode("\n", $this->sampleLines())));
     }
 
-    public function test_auto1_fees_become_vehicle_costs_with_the_auto1_supplier_only_when_asked(): void
+    public function test_auto1_commissions_are_merged_into_the_purchase_price_not_registered_as_costs(): void
     {
         $import = $this->upload($this->pdf($this->auto1Lines(), 'contratto.pdf'));
-        $base = ['mode' => 'new', 'type' => 'car', 'make' => 'Fiat', 'model' => 'Panda', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'purchase_date' => '2026-10-26', 'purchase_price' => '1.133,00'];
-        $this->confirm($import, [...$base, 'add_fees' => true])->assertSessionHasNoErrors()->assertRedirect();
+        $this->confirm($import, ['mode' => 'new', 'type' => 'car', 'make' => 'Fiat', 'model' => 'Panda', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'purchase_date' => '2026-10-26', 'purchase_price' => '2228,00'])
+            ->assertSessionHasNoErrors()->assertRedirect();
 
-        $costs = DB::table('cost_entries')->orderBy('id')->get();
-        $this->assertSame([33900, 23900, 51700], $costs->pluck('total_cents')->map(fn ($c) => (int) $c)->all());
-        $this->assertSame('AUTO1 – Commissione per l\'asta (ordine ITTPR00000001)', $costs[2]->description);
-        $this->assertSame(['no_vat'], $costs->pluck('vat_mode')->unique()->values()->all());
-        $this->assertSame('2026-10-26', (string) $costs[0]->incurred_on);
-        $supplier = DB::table('suppliers')->sole();
-        $this->assertSame('AUTO1 Car Trade S.r.l.', $supplier->company_name);
-        $this->assertSame('IT04927460230', $supplier->vat_number);
-        $this->assertSame([$supplier->id], $costs->pluck('supplier_id')->unique()->values()->all());
+        $this->assertSame(222800, (int) DB::table('stock_entries')->value('purchase_price_cents'));
+        $this->assertSame(0, DB::table('cost_entries')->count());
+        $this->assertSame(0, DB::table('suppliers')->count());
 
-        // Secondo contratto: stesso fornitore, nessuna commissione se non richiesta.
-        $other = $this->upload($this->pdf(str_replace([self::VIN, 'ZZ123ZZ'], ['WVWZZZ1KZAW000001', 'ZZ124ZZ'], $this->auto1Lines()), 'contratto2.pdf'));
-        $this->confirm($other, [...$base, 'vin' => 'WVWZZZ1KZAW000001', 'plate' => 'ZZ124ZZ'])->assertRedirect();
-        $this->assertSame(3, DB::table('cost_entries')->count());
-        $this->assertSame(1, DB::table('suppliers')->count());
+        // Totale illeggibile ma righe complete: somma delle righe, con avviso. Righe incomplete: nessun prezzo inventato.
+        $parser = new Auto1ContractParser;
+        $noTotal = implode("\n", array_slice($this->auto1Lines(), 0, -2));
+        $this->assertSame(222800, $parser->parse($noTotal)->fields['purchase_price_cents']);
+        $partial = str_replace('FE00001 I 239,00', 'FE00001', $noTotal);
+        $this->assertArrayNotHasKey('purchase_price_cents', $parser->parse($partial)->fields);
     }
 
-    public function test_operator_sees_the_contract_summary_without_amounts_and_adds_no_fees(): void
+    public function test_operator_sees_the_contract_summary_without_amounts(): void
     {
         $import = $this->upload($this->pdf($this->auto1Lines(), 'contratto.pdf'));
         $this->loginTenantUser($this->makeUser($this->alfa, UserRole::Operator, 'op2@alfa.test'));
 
         $this->get($this->url("/importazioni/{$import->id}"))->assertInertia(fn (AssertableInertia $p) => $p
             ->where('import.details.order_number', 'ITTPR00000001')
-            ->where('import.details.vehicle', null)->where('import.details.fees', [])->where('import.details.fees_addable', false));
-        $this->confirm($import, ['mode' => 'new', 'type' => 'car', 'make' => 'Fiat', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'add_fees' => true])->assertRedirect();
-        $this->assertSame(0, DB::table('cost_entries')->count());
+            ->where('import.details.vehicle', null)->where('import.details.fees', [])->where('import.details.total', null));
     }
 
     public function test_a_scan_can_be_read_in_the_browser_and_only_the_text_reaches_the_server(): void

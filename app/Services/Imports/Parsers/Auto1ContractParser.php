@@ -160,29 +160,28 @@ class Auto1ContractParser implements PurchaseDocumentParser
             }
         }
         if ($vehicleItem !== null) {
-            if ($vehicleItem['amount_cents'] !== null) {
-                $fields['purchase_price_cents'] = $vehicleItem['amount_cents'];
-            } else {
-                $warnings[] = 'Prezzo del veicolo non leggibile: inseriscilo a mano.';
-            }
             if (preg_match('/VEICOLO\s+(CAR|AUTO)\b/i', $vehicleItem['description'])) {
                 $fields['type'] = VehicleType::Car->value;
             } elseif (preg_match('/VEICOLO\s+(MOTO|MOTORBIKE|MOTORCYCLE)\b/i', $vehicleItem['description'])) {
                 $fields['type'] = VehicleType::Motorcycle->value;
             }
-        } else {
-            $warnings[] = 'Prezzo del veicolo non trovato nelle righe del contratto: inseriscilo a mano.';
         }
 
+        // Prezzo di acquisto = veicolo + commissioni AUTO1, cioè il totale del contratto (scelta del rivenditore).
         $fees = array_values(array_filter($items, fn ($it) => ! $it['vehicle']));
-        $unread = array_filter($fees, fn ($f) => $f['amount_cents'] === null);
-        if ($unread !== []) {
-            $warnings[] = 'Importo non leggibile per: '.implode(', ', array_column($unread, 'description')).'. Controlla le commissioni sul documento.';
-        }
+        $complete = $items !== [] && ! in_array(null, array_column($items, 'amount_cents'), true);
         $sum = array_sum(array_column($items, 'amount_cents'));
         $total = $this->total($lines, $upper);
-        if ($total !== null && $items !== [] && $total !== $sum) {
-            $warnings[] = 'Il totale del contratto ('.$this->euro($total).' €) non corrisponde alla somma delle righe lette ('.$this->euro($sum).' €): qualche riga potrebbe mancare, controlla.';
+        if ($total !== null) {
+            $fields['purchase_price_cents'] = $total;
+            if ($complete && $total !== $sum) {
+                $warnings[] = 'Il totale del contratto ('.$this->euro($total).' €) non corrisponde alla somma delle righe lette ('.$this->euro($sum).' €): controlla il prezzo di acquisto.';
+            }
+        } elseif ($complete) {
+            $fields['purchase_price_cents'] = $sum;
+            $warnings[] = 'Totale del contratto non leggibile: il prezzo di acquisto è la somma delle righe lette, controllalo.';
+        } else {
+            $warnings[] = 'Totale del contratto non leggibile: inserisci a mano il prezzo di acquisto (veicolo più commissioni).';
         }
 
         $order = null;

@@ -186,7 +186,6 @@ class DocumentImportController extends Controller
             'apply' => ['array'],
             'apply.*' => ['string', Rule::in([...DocumentImportService::FIELDS, 'purchase_price'])],
             'ignore_plate_match' => ['boolean'],
-            'add_fees' => ['boolean'],
             'type' => ['nullable', 'required_if:mode,new', Rule::enum(VehicleType::class)],
             'make' => ['nullable', 'required_if:mode,new', 'string', 'max:80'],
             'model' => ['nullable', 'string', 'max:80'],
@@ -210,7 +209,7 @@ class DocumentImportController extends Controller
         $apply = array_map(fn ($k) => $k === 'purchase_price' ? 'purchase_price_cents' : $k, $data['apply'] ?? []);
 
         try {
-            $entry = $this->imports->confirm($import, $values, $data['mode'], $data['target_id'] ?? null, $apply, (bool) ($data['ignore_plate_match'] ?? false), $user, $economics, (bool) ($data['add_fees'] ?? false));
+            $entry = $this->imports->confirm($import, $values, $data['mode'], $data['target_id'] ?? null, $apply, (bool) ($data['ignore_plate_match'] ?? false), $user, $economics);
         } catch (ImportException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -267,7 +266,6 @@ class DocumentImportController extends Controller
             'fees' => $economics ? array_map(fn ($f) => ['description' => (string) $f['description'], 'amount' => $money($f['amount_cents'] ?? null), 'reverse_charge' => ($f['vat_key'] ?? null) === 'I'], $d['fees'] ?? []) : [],
             'fees_total' => $money($d['fees_cents'] ?? null),
             'total' => $money($d['total_cents'] ?? null),
-            'fees_addable' => $economics && array_filter($d['fees'] ?? [], fn ($f) => ($f['amount_cents'] ?? 0) > 0) !== [],
         ];
     }
 
