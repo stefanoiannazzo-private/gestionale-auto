@@ -30,7 +30,7 @@ export default function Create({ baseDomain, domainTypes }: Props) {
     }
 
     return (
-        <AdminLayout title="Nuovo tenant">
+        <AdminLayout title="Nuovo rivenditore">
             <Head title="Nuovo tenant" />
             <form onSubmit={submit} className="space-y-6" noValidate>
                 <Card title="Rivenditore">

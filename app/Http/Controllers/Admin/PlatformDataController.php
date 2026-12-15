@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\CommercialStatus;
 use App\Enums\EditorialStatus;
 use App\Enums\SaleStatus;
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
+use App\Enums\WorkOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Support\AuditLabels;
 use App\Support\Money;
@@ -158,6 +161,138 @@ class PlatformDataController extends Controller
 
         return $this->list('sales', 'Pratiche di vendita di tutti i rivenditori', $page, $request, [
             'statuses' => collect(SaleStatus::cases())->map(fn ($c) => ['value' => $c->value, 'label' => $c->label()]),
+        ]);
+    }
+
+    public function contracts(Request $request): Response
+    {
+        [$q, $tenant] = $this->filters($request);
+        $stato = $request->query('stato');
+        $page = DB::table('contracts as k')
+            ->join('tenants as t', 't.id', '=', 'k.tenant_id')
+            ->join('sales as s', fn ($j) => $j->on('s.id', '=', 'k.sale_id')->on('s.tenant_id', '=', 'k.tenant_id'))
+            ->leftJoin('customers as c', fn ($j) => $j->on('c.id', '=', 's.customer_id')->on('c.tenant_id', '=', 's.tenant_id'))
+            ->leftJoin('stock_entries as se', fn ($j) => $j->on('se.id', '=', 's.stock_entry_id')->on('se.tenant_id', '=', 's.tenant_id'))
+            ->when($tenant, fn ($b) => $b->where('k.tenant_id', $tenant))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $this->like($w, ['c.first_name', 'c.last_name', 'c.company_name', 'se.title'], $q)->orWhere('s.id', ctype_digit($q) ? (int) $q : 0)))
+            ->when($stato === 'firmato', fn ($b) => $b->whereNotNull('k.signed_at'))
+            ->when($stato === 'da_firmare', fn ($b) => $b->whereNull('k.signed_at'))
+            ->orderByDesc('k.id')
+            ->select(['k.id', 'k.tenant_id', 't.name as tenant', 'k.sale_id', 'k.total_cents', 'k.generated_at', 'k.signed_at', 's.snapshot', 'c.kind', 'c.first_name', 'c.last_name', 'c.company_name', 'se.title'])
+            ->paginate(self::PER_PAGE)->withQueryString()
+            ->through(function ($r) {
+                $snap = json_decode((string) $r->snapshot, true) ?: [];
+
+                return [
+                    'id' => $r->id,
+                    'tenant_id' => $r->tenant_id,
+                    'tenant' => $r->tenant,
+                    'sale_id' => $r->sale_id,
+                    'customer' => $snap['customer']['name'] ?? ($r->kind === 'company' ? $r->company_name : trim($r->last_name.' '.$r->first_name)),
+                    'vehicle' => $snap['vehicle']['title'] ?? $r->title,
+                    'total' => Money::format($r->total_cents),
+                    'generated_at' => $r->generated_at,
+                    'signed_at' => $r->signed_at,
+                    'path' => '/'.config('platform.gestionale_path').'/pratiche/'.$r->sale_id,
+                ];
+            });
+
+        return $this->list('contracts', 'Contratti di tutti i rivenditori', $page, $request, [
+            'statuses' => [['value' => 'da_firmare', 'label' => 'Da firmare'], ['value' => 'firmato', 'label' => 'Firmato']],
+        ]);
+    }
+
+    public function suppliers(Request $request): Response
+    {
+        [$q, $tenant] = $this->filters($request);
+        $works = DB::table('work_orders')->select('supplier_id', DB::raw('count(*) as works'))->groupBy('supplier_id');
+        $page = DB::table('suppliers as f')
+            ->join('tenants as t', 't.id', '=', 'f.tenant_id')
+            ->leftJoinSub($works, 'w', 'w.supplier_id', '=', 'f.id')
+            ->when($tenant, fn ($b) => $b->where('f.tenant_id', $tenant))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $this->like($w, ['f.company_name', 'f.city', 'f.email', 'f.phone', 'f.vat_number'], $q)))
+            ->orderByDesc('f.id')
+            ->select(['f.id', 'f.tenant_id', 't.name as tenant', 'f.company_name', 'f.city', 'f.province', 'f.email', 'f.phone', 'f.archived_at', 'f.created_at', 'w.works'])
+            ->paginate(self::PER_PAGE)->withQueryString()
+            ->through(fn ($r) => [
+                'id' => $r->id,
+                'tenant_id' => $r->tenant_id,
+                'tenant' => $r->tenant,
+                'name' => $r->company_name,
+                'city' => trim($r->city.($r->province ? ' ('.$r->province.')' : '')) ?: null,
+                'email' => $r->email,
+                'phone' => $r->phone,
+                'works' => (int) $r->works,
+                'archived' => $r->archived_at !== null,
+                'created_at' => $r->created_at,
+                'path' => '/'.config('platform.gestionale_path').'/fornitori/'.$r->id,
+            ]);
+
+        return $this->list('suppliers', 'Fornitori di tutti i rivenditori', $page, $request);
+    }
+
+    public function works(Request $request): Response
+    {
+        [$q, $tenant] = $this->filters($request);
+        $page = DB::table('work_orders as w')
+            ->join('tenants as t', 't.id', '=', 'w.tenant_id')
+            ->join('stock_entries as se', fn ($j) => $j->on('se.id', '=', 'w.stock_entry_id')->on('se.tenant_id', '=', 'w.tenant_id'))
+            ->join('vehicles as v', fn ($j) => $j->on('v.id', '=', 'se.vehicle_id')->on('v.tenant_id', '=', 'se.tenant_id'))
+            ->leftJoin('suppliers as f', fn ($j) => $j->on('f.id', '=', 'w.supplier_id')->on('f.tenant_id', '=', 'w.tenant_id'))
+            ->leftJoin('cost_entries as ce', fn ($j) => $j->on('ce.work_order_id', '=', 'w.id')->on('ce.tenant_id', '=', 'w.tenant_id'))
+            ->when($tenant, fn ($b) => $b->where('w.tenant_id', $tenant))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $this->like($w, ['w.description', 'se.title', 'v.plate', 'f.company_name'], $q)))
+            ->when(in_array($request->query('stato'), array_column(WorkOrderStatus::cases(), 'value'), true), fn ($b) => $b->where('w.status', $request->query('stato')))
+            ->orderByDesc('w.id')
+            ->select(['w.id', 'w.tenant_id', 't.name as tenant', 'w.stock_entry_id', 'w.description', 'w.status', 'w.assigned_on', 'w.expected_release_on', 'se.title', 'v.plate', 'f.company_name as supplier', 'ce.total_cents'])
+            ->paginate(self::PER_PAGE)->withQueryString()
+            ->through(fn ($r) => [
+                'id' => $r->id,
+                'tenant_id' => $r->tenant_id,
+                'tenant' => $r->tenant,
+                'description' => $r->description,
+                'status' => $r->status,
+                'status_label' => WorkOrderStatus::from($r->status)->label(),
+                'vehicle' => $r->title ?: 'Veicolo n. '.$r->stock_entry_id,
+                'plate' => $r->plate,
+                'supplier' => $r->supplier,
+                'expected' => $r->expected_release_on,
+                'cost' => $r->total_cents !== null ? Money::format($r->total_cents) : null,
+                'path' => '/'.config('platform.gestionale_path').'/veicoli/'.$r->stock_entry_id,
+            ]);
+
+        return $this->list('works', 'Lavorazioni di tutti i rivenditori', $page, $request, [
+            'statuses' => WorkOrderStatus::options(),
+        ]);
+    }
+
+    public function users(Request $request): Response
+    {
+        [$q, $tenant] = $this->filters($request);
+        $page = DB::table('users as u')
+            ->join('tenants as t', 't.id', '=', 'u.tenant_id')
+            ->where('u.is_support', false)
+            ->when($tenant, fn ($b) => $b->where('u.tenant_id', $tenant))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $this->like($w, ['u.name', 'u.email'], $q)))
+            ->when(in_array($request->query('stato'), array_column(UserStatus::cases(), 'value'), true), fn ($b) => $b->where('u.status', $request->query('stato')))
+            ->orderBy('t.name')->orderBy('u.name')
+            ->select(['u.id', 'u.tenant_id', 't.name as tenant', 'u.name', 'u.email', 'u.role', 'u.status', 'u.last_login_at'])
+            ->paginate(self::PER_PAGE)->withQueryString()
+            ->through(fn ($r) => [
+                'id' => $r->id,
+                'tenant_id' => $r->tenant_id,
+                'tenant' => $r->tenant,
+                'name' => $r->name,
+                'email' => $r->email,
+                'role_label' => UserRole::tryFrom($r->role)?->label() ?? $r->role,
+                'status' => $r->status,
+                'status_label' => UserStatus::tryFrom($r->status)?->label() ?? $r->status,
+                'last_login_at' => $r->last_login_at,
+                'path' => '/'.config('platform.gestionale_path').'/utenti/'.$r->id,
+            ]);
+
+        return $this->list('users', 'Utenti di tutti i rivenditori', $page, $request, [
+            'statuses' => collect(UserStatus::cases())->map(fn ($c) => ['value' => $c->value, 'label' => $c->label()]),
         ]);
     }
 

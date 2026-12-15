@@ -1,11 +1,11 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Card, EmptyState, StatusBadge, cx } from '../../../Components/ui';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import type { Paginated } from '../../../types';
 import { enterAsSupport } from './support';
 
-type Kind = 'vehicles' | 'customers' | 'sales' | 'audit';
+type Kind = 'vehicles' | 'customers' | 'sales' | 'contracts' | 'suppliers' | 'works' | 'users' | 'audit';
 type Row = Record<string, string | number | boolean | null> & { id: number; tenant_id: number | null; tenant: string; path?: string };
 type Props = {
     kind: Kind;
@@ -18,11 +18,34 @@ type Props = {
 
 const fmtDate = (v: unknown) => (v ? new Date(String(v).replace(' ', 'T')).toLocaleDateString('it-IT') : '—');
 const fmtDateTime = (v: unknown) => (v ? new Date(String(v).replace(' ', 'T')).toLocaleString('it-IT') : '—');
-const BASE: Record<Kind, string> = { vehicles: '/admin/veicoli', customers: '/admin/clienti', sales: '/admin/pratiche', audit: '/admin/attivita' };
+const BASE: Record<Kind, string> = {
+    vehicles: '/admin/veicoli',
+    customers: '/admin/clienti',
+    sales: '/admin/pratiche',
+    contracts: '/admin/contratti',
+    suppliers: '/admin/fornitori',
+    works: '/admin/lavorazioni',
+    users: '/admin/utenti',
+    audit: '/admin/attivita',
+};
+const DESCRIPTION: Record<Kind, string> = {
+    vehicles: 'Tutti i veicoli in stock di ogni rivenditore, dal più recente.',
+    customers: 'Le anagrafiche clienti di ogni rivenditore.',
+    sales: 'Le pratiche di vendita di ogni rivenditore, con stato e prezzo finale.',
+    contracts: 'I contratti generati da ogni rivenditore e se sono già firmati.',
+    suppliers: 'Officine, carrozzerie e altri fornitori di ogni rivenditore.',
+    works: 'Le lavorazioni affidate ai fornitori, con stato, rilascio previsto e costo.',
+    users: 'Le persone che usano il gestionale, per rivenditore. L’utente tecnico dell’assistenza non compare.',
+    audit: 'Tutto ciò che succede sulla piattaforma. In giallo le azioni fatte in modalità assistente.',
+};
 const SEARCH: Record<Kind, string> = {
     vehicles: 'Titolo, targa, telaio, marca o modello',
     customers: 'Nome, email, telefono, codice fiscale o P. IVA',
     sales: 'Numero pratica, cliente o veicolo',
+    contracts: 'Numero pratica, cliente o veicolo',
+    suppliers: 'Ragione sociale, città, email, telefono o P. IVA',
+    works: 'Descrizione, veicolo, targa o fornitore',
+    users: 'Nome o email',
     audit: 'Azione o nome di chi l’ha fatta',
 };
 
@@ -67,6 +90,66 @@ const COLUMNS: Record<Kind, Array<{ label: string; cell: (r: Row) => ReactNode; 
         { label: 'Veicolo', cell: (r) => r.vehicle ?? '—' },
         { label: 'Prezzo', cell: (r) => r.price ?? '—', right: true },
     ],
+    contracts: [
+        { label: 'Pratica', cell: (r) => <span className="font-medium">n. {r.sale_id}</span> },
+        { label: 'Cliente', cell: (r) => r.customer ?? '—' },
+        { label: 'Veicolo', cell: (r) => r.vehicle ?? '—' },
+        { label: 'Generato il', cell: (r) => fmtDate(r.generated_at) },
+        { label: 'Firma', cell: (r) => (r.signed_at ? <StatusBadge status="active" label={`Firmato il ${fmtDate(r.signed_at)}`} /> : <StatusBadge status="pending" label="Da firmare" />) },
+        { label: 'Totale', cell: (r) => r.total ?? '—', right: true },
+    ],
+    suppliers: [
+        {
+            label: 'Fornitore',
+            cell: (r) => (
+                <>
+                    <span className="font-medium">{r.name}</span>
+                    {r.archived && <span className="block text-xs text-neutral-500">archiviato</span>}
+                </>
+            ),
+        },
+        { label: 'Città', cell: (r) => r.city ?? '—' },
+        { label: 'Email', cell: (r) => r.email ?? '—' },
+        { label: 'Telefono', cell: (r) => r.phone ?? '—' },
+        { label: 'Lavorazioni', cell: (r) => r.works, right: true },
+    ],
+    works: [
+        {
+            label: 'Lavorazione',
+            cell: (r) => (
+                <>
+                    <span className="font-medium">{r.description}</span>
+                    {r.supplier && <span className="block text-xs text-neutral-500">{r.supplier}</span>}
+                </>
+            ),
+        },
+        {
+            label: 'Veicolo',
+            cell: (r) => (
+                <>
+                    {r.vehicle}
+                    {r.plate && <span className="block text-xs text-neutral-500">{r.plate}</span>}
+                </>
+            ),
+        },
+        { label: 'Stato', cell: (r) => <StatusBadge status={String(r.status)} label={String(r.status_label)} /> },
+        { label: 'Rilascio previsto', cell: (r) => fmtDate(r.expected) },
+        { label: 'Costo', cell: (r) => r.cost ?? '—', right: true },
+    ],
+    users: [
+        {
+            label: 'Utente',
+            cell: (r) => (
+                <>
+                    <span className="font-medium">{r.name}</span>
+                    <span className="block text-xs text-neutral-500">{r.email}</span>
+                </>
+            ),
+        },
+        { label: 'Ruolo', cell: (r) => r.role_label },
+        { label: 'Stato', cell: (r) => <StatusBadge status={String(r.status)} label={String(r.status_label)} /> },
+        { label: 'Ultimo accesso', cell: (r) => fmtDateTime(r.last_login_at) },
+    ],
     audit: [
         { label: 'Quando', cell: (r) => <span className="whitespace-nowrap">{fmtDateTime(r.created_at)}</span> },
         {
@@ -96,7 +179,7 @@ export default function List({ kind, title, page, filters, tenants, statuses }: 
     const columns = COLUMNS[kind];
 
     return (
-        <AdminLayout title={title}>
+        <AdminLayout title={title} description={DESCRIPTION[kind]}>
             <Head title={title} />
             <Card>
                 <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
@@ -164,7 +247,15 @@ export default function List({ kind, title, page, filters, tenants, statuses }: 
                             <tbody className="divide-y divide-neutral-100">
                                 {page.data.map((r) => (
                                     <tr key={r.id} className="align-top">
-                                        <td className="py-2.5 pr-3 font-medium text-neutral-700">{r.tenant}</td>
+                                        <td className="py-2.5 pr-3 font-medium">
+                                            {r.tenant_id ? (
+                                                <Link href={`/admin/tenants/${r.tenant_id}`} className="text-brand-800 hover:underline">
+                                                    {r.tenant}
+                                                </Link>
+                                            ) : (
+                                                <span className="text-neutral-600">{r.tenant}</span>
+                                            )}
+                                        </td>
                                         {columns.map((c) => (
                                             <td key={c.label} className={cx('py-2.5 pr-3', c.right && 'text-right whitespace-nowrap tabular-nums')}>
                                                 {c.cell(r)}
@@ -179,7 +270,7 @@ export default function List({ kind, title, page, filters, tenants, statuses }: 
                                                         className="rounded-md border border-amber-400 bg-amber-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-950 hover:bg-amber-100"
                                                         title="Apri nel gestionale del rivenditore in modalità assistente"
                                                     >
-                                                        Apri come assistente
+                                                        Assisti
                                                     </button>
                                                 )}
                                             </td>

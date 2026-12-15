@@ -31,6 +31,10 @@ Route::middleware(['central', 'noindex'])->prefix('admin')->name('admin.')->grou
         Route::get('veicoli', [Admin\PlatformDataController::class, 'vehicles'])->name('platform.vehicles');
         Route::get('clienti', [Admin\PlatformDataController::class, 'customers'])->name('platform.customers');
         Route::get('pratiche', [Admin\PlatformDataController::class, 'sales'])->name('platform.sales');
+        Route::get('contratti', [Admin\PlatformDataController::class, 'contracts'])->name('platform.contracts');
+        Route::get('fornitori', [Admin\PlatformDataController::class, 'suppliers'])->name('platform.suppliers');
+        Route::get('lavorazioni', [Admin\PlatformDataController::class, 'works'])->name('platform.works');
+        Route::get('utenti', [Admin\PlatformDataController::class, 'users'])->name('platform.users');
         Route::get('attivita', [Admin\PlatformDataController::class, 'audit'])->name('platform.audit');
 
         Route::get('tenants', [Admin\TenantController::class, 'index'])->name('tenants.index');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\DomainType;
+use App\Enums\TenantStatus;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Tenant;
@@ -14,31 +15,67 @@ use App\Support\AuditLabels;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class TenantController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $status = in_array($request->query('stato'), array_column(TenantStatus::cases(), 'value'), true) ? $request->query('stato') : null;
+        $q = trim(mb_substr((string) $request->query('q', ''), 0, 100));
+
         $tenants = Tenant::query()
             ->with('primaryDomain')
-            ->withCount(['domains'])
+            ->when($status, fn ($b) => $b->where('status', $status))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('name', 'like', '%'.addcslashes($q, '%_\\').'%')->orWhere('slug', 'like', '%'.addcslashes($q, '%_\\').'%')))
             ->orderBy('name')
             ->paginate(25)
-            ->through(fn (Tenant $t) => [
-                'id' => $t->id,
-                'name' => $t->name,
-                'slug' => $t->slug,
-                'status' => $t->status->value,
-                'status_label' => $t->status->label(),
-                'primary_host' => $t->primaryDomain?->host,
-                'domains_count' => $t->domains_count,
-                'created_at' => $t->created_at?->toIso8601String(),
-            ]);
+            ->withQueryString();
 
-        return Inertia::render('Admin/Tenants/Index', ['tenants' => $tenants]);
+        // Conteggi trasversali dichiarati: query dirette, sempre filtrate per rivenditore.
+        $ids = $tenants->getCollection()->pluck('id');
+        $count = fn (string $table, ?callable $where = null) => DB::table($table)->whereIn('tenant_id', $ids)
+            ->when($where, $where)->groupBy('tenant_id')->pluck(DB::raw('count(*)'), 'tenant_id');
+        $users = $count('users', fn ($b) => $b->where('is_support', false));
+        $vehicles = $count('stock_entries');
+        $customers = $count('customers');
+        $sales = $count('sales');
+        $admins = DB::table('users')->whereIn('tenant_id', $ids)->where('is_support', false)->where('role', 'admin')
+            ->orderBy('id')->get(['tenant_id', 'name', 'email'])->groupBy('tenant_id');
+
+        $tenants->through(fn (Tenant $t) => [
+            'id' => $t->id,
+            'name' => $t->name,
+            'slug' => $t->slug,
+            'status' => $t->status->value,
+            'status_label' => $t->status->label(),
+            'primary_host' => $t->primaryDomain?->host,
+            'can_support' => $t->isActive() && $t->primaryDomain?->verified_at !== null,
+            'admins' => ($admins[$t->id] ?? collect())->map(fn ($a) => ['name' => $a->name, 'email' => $a->email])->values(),
+            'users' => (int) ($users[$t->id] ?? 0),
+            'vehicles' => (int) ($vehicles[$t->id] ?? 0),
+            'customers' => (int) ($customers[$t->id] ?? 0),
+            'sales' => (int) ($sales[$t->id] ?? 0),
+            'created_at' => $t->created_at?->toIso8601String(),
+        ]);
+
+        $byStatus = DB::table('tenants')->groupBy('status')->pluck(DB::raw('count(*)'), 'status');
+
+        return Inertia::render('Admin/Tenants/Index', [
+            'tenants' => $tenants,
+            'filters' => ['stato' => $status ?? '', 'q' => $q],
+            'statuses' => collect(TenantStatus::cases())->map(fn ($c) => ['value' => $c->value, 'label' => $c->label()]),
+            'kpis' => [
+                'total' => (int) $byStatus->sum(),
+                'active' => (int) ($byStatus[TenantStatus::Active->value] ?? 0),
+                'pending' => (int) ($byStatus[TenantStatus::Pending->value] ?? 0),
+                'suspended' => (int) ($byStatus[TenantStatus::Suspended->value] ?? 0),
+                'users' => DB::table('users')->whereNotNull('tenant_id')->where('is_support', false)->count(),
+            ],
+        ]);
     }
 
     public function create(): Response

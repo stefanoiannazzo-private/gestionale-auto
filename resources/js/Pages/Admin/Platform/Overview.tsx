@@ -26,13 +26,13 @@ export default function Overview({ rows, totals }: { rows: Row[]; totals: { tena
         { label: 'Incassato questo mese', value: totals.revenue_month },
     ];
     return (
-        <AdminLayout title="Panoramica della piattaforma">
+        <AdminLayout title="Panoramica della piattaforma" description="I numeri di tutti i rivenditori in un colpo d’occhio. Clicca un numero per aprire l’elenco filtrato.">
             <Head title="Panoramica" />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {kpis.map((k) => (
-                    <div key={k.label} className="rounded-lg border border-neutral-200 bg-white p-4 shadow-sm">
+                    <div key={k.label} className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm">
                         <p className="text-sm text-neutral-600">{k.label}</p>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">{k.value}</p>
+                        <p className="mt-1 text-3xl font-bold tabular-nums">{k.value}</p>
                     </div>
                 ))}
             </div>

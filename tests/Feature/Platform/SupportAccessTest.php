@@ -159,9 +159,23 @@ class SupportAccessTest extends TestCase
             ->assertInertia(fn (AssertableInertia $p) => $p->where('page.total', 1)->where('page.data.0.name', 'beta Cliente'));
         $this->get(self::CENTRAL.'/admin/panoramica')->assertOk()
             ->assertInertia(fn (AssertableInertia $p) => $p->where('totals.customers', 2)->has('rows', 2));
-        foreach (['veicoli', 'pratiche', 'attivita'] as $page) {
-            $this->get(self::CENTRAL.'/admin/'.$page)->assertOk();
+        foreach (['veicoli', 'pratiche', 'contratti', 'fornitori', 'lavorazioni', 'utenti', 'attivita'] as $page) {
+            $this->get(self::CENTRAL.'/admin/'.$page)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->component('Admin/Platform/List'));
         }
+
+        // Fornitori e utenti di tutti i rivenditori; l'utente tecnico dell'assistenza non compare.
+        DB::table('suppliers')->insert(['tenant_id' => $beta->id, 'company_name' => 'Officina Beta', 'created_at' => now(), 'updated_at' => now()]);
+        $this->get(self::CENTRAL.'/admin/fornitori')->assertInertia(fn (AssertableInertia $p) => $p->where('page.total', 1)->where('page.data.0.tenant', $beta->name));
+        $this->makeUser($beta, UserRole::Admin, 'capo@beta.test');
+        DB::table('users')->where('email', 'capo@beta.test')->update(['is_support' => true]);
+        $this->get(self::CENTRAL.'/admin/utenti')->assertInertia(fn (AssertableInertia $p) => $p->where('page.total', 1)->where('page.data.0.email', 'davide@alfa.test'));
+
+        // Elenco rivenditori: conteggi, amministratori e filtro per stato.
+        $this->get(self::CENTRAL.'/admin/tenants')->assertOk()
+            ->assertInertia(fn (AssertableInertia $p) => $p->component('Admin/Tenants/Index')->where('kpis.total', 2)->has('tenants.data', 2)
+                ->where('tenants.data.0.customers', 1)->where('tenants.data.0.admins.0.email', 'davide@alfa.test'));
+        $this->get(self::CENTRAL.'/admin/tenants?stato=suspended')
+            ->assertInertia(fn (AssertableInertia $p) => $p->has('tenants.data', 0));
 
         // Le pagine di piattaforma non esistono sui domini dei rivenditori.
         $this->get($this->tenantUrl($this->alfa, '/admin/clienti'))->assertNotFound();
