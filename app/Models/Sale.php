@@ -25,7 +25,7 @@ class Sale extends Model
 
     /** Voci economiche del contratto: modificabili finché il contratto non è firmato. */
     public const CONTRACT_TERMS = [
-        'accessories_description', 'accessories_cents', 'transfer_fee_cents', 'consulting_cents',
+        'accessory_items', 'accessories_cents', 'transfer_fee_cents', 'consulting_cents',
         'trade_in_description', 'trade_in_value_cents', 'deposit_cents',
     ];
 
@@ -37,6 +37,7 @@ class Sale extends Model
             'status' => SaleStatus::class,
             'sale_date' => 'date',
             'final_price_cents' => 'integer',
+            'accessory_items' => 'array',
             'accessories_cents' => 'integer',
             'transfer_fee_cents' => 'integer',
             'consulting_cents' => 'integer',
@@ -67,6 +68,19 @@ class Sale extends Model
     public function contract(): HasOne
     {
         return $this->hasOne(Contract::class);
+    }
+
+    /**
+     * Righe degli accessori del contratto, nell'ordine inserito. Il loro totale è in accessories_cents.
+     *
+     * @return list<array{description: ?string, cents: ?int}>
+     */
+    public function accessoryItems(): array
+    {
+        return array_values(array_map(fn (array $i) => [
+            'description' => isset($i['description']) && $i['description'] !== '' ? (string) $i['description'] : null,
+            'cents' => isset($i['cents']) ? (int) $i['cents'] : null,
+        ], $this->accessory_items ?? []));
     }
 
     /** Prezzo di vendita più consulenza (esente IVA): il "prezzo totale" mostrato nei contratti. */

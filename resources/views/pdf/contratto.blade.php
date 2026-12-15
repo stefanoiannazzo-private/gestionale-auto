@@ -26,7 +26,11 @@
 </table>
 <table class="f big" style="margin-top:2mm">
     <tr><td class="lbl u">PREZZO VEICOLO:</td><td></td><td class="r">{{ $money['price'] }} euro</td></tr>
-    <tr><td class="lbl">ACCESSORI:</td><td>{{ $terms['accessories_description'] }}</td><td class="r">{{ $money['accessories'] }} euro</td></tr>
+    @forelse ($terms['accessories'] as $i => $acc)
+    <tr><td class="lbl">{{ $i === 0 ? 'ACCESSORI:' : '' }}</td><td>{{ $acc['description'] }}</td><td class="r">{{ $acc['amount'] }} euro</td></tr>
+    @empty
+    <tr><td class="lbl">ACCESSORI:</td><td></td><td class="r">0,00 euro</td></tr>
+    @endforelse
     <tr><td class="lbl u">VOLTURA:</td><td></td><td class="r">{{ $money['transfer_fee'] }} euro</td></tr>
     <tr><td class="lbl">CONSULENZA <span style="font-weight:normal;font-size:8.5pt">(esente IVA)</span>:</td><td></td><td class="r">{{ $money['consulting'] }} euro</td></tr>
     <tr><td class="lbl">PERMUTA:</td><td>{{ $terms['trade_in_description'] }} &nbsp; <span class="lbl">VALORE</span></td><td class="r">{{ $money['trade_in'] !== '0,00' ? '– ' : '' }}{{ $money['trade_in'] }} euro</td></tr>

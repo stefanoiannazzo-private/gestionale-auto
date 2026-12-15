@@ -305,8 +305,10 @@ class SaleController extends Controller
 
         return [
             'terms' => [
-                'accessories_description' => $sale->accessories_description,
-                'accessories' => Money::toInput($sale->accessories_cents),
+                'accessories' => array_map(fn (array $i) => [
+                    'description' => $i['description'] ?? '',
+                    'amount' => Money::toInput($i['cents']),
+                ], $sale->accessoryItems()),
                 'transfer_fee' => Money::toInput($sale->transfer_fee_cents),
                 'consulting' => Money::toInput($sale->consulting_cents),
                 'trade_in_description' => $sale->trade_in_description,

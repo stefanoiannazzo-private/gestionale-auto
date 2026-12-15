@@ -62,22 +62,36 @@ class ContractController extends Controller
     {
         $money = ['nullable', 'string', 'max:20', $this->moneyRule()];
         $data = $request->validate([
-            'accessories_description' => ['nullable', 'string', 'max:255'],
-            'accessories' => $money,
+            'accessories' => ['nullable', 'array', 'max:30'],
+            'accessories.*.description' => ['nullable', 'string', 'max:255'],
+            'accessories.*.amount' => $money,
             'transfer_fee' => $money,
             'consulting' => $money,
             'trade_in_description' => ['nullable', 'string', 'max:255'],
             'trade_in_value' => $money,
             'deposit' => $money,
         ], [], [
-            'accessories' => 'accessori', 'transfer_fee' => 'voltura', 'consulting' => 'consulenza',
+            'accessories' => 'accessori', 'accessories.*.description' => 'descrizione accessorio',
+            'accessories.*.amount' => 'importo accessorio', 'transfer_fee' => 'voltura', 'consulting' => 'consulenza',
             'trade_in_value' => 'valore permuta', 'deposit' => 'caparra',
         ]);
 
+        // Righe accessori: quelle lasciate del tutto vuote si scartano; il totale va in accessories_cents.
+        $items = [];
+        foreach ($data['accessories'] ?? [] as $row) {
+            $description = trim((string) ($row['description'] ?? ''));
+            $cents = Money::parse(isset($row['amount']) ? (string) $row['amount'] : null);
+            if ($description === '' && $cents === null) {
+                continue;
+            }
+            $items[] = ['description' => $description !== '' ? $description : null, 'cents' => $cents];
+        }
+        $accessoriesCents = $items === [] ? null : array_sum(array_map(fn (array $i) => (int) $i['cents'], $items));
+
         try {
             $this->contracts->updateTerms($sale, [
-                'accessories_description' => $data['accessories_description'] ?? null,
-                'accessories_cents' => Money::parse($data['accessories'] ?? null),
+                'accessory_items' => $items === [] ? null : $items,
+                'accessories_cents' => $accessoriesCents,
                 'transfer_fee_cents' => Money::parse($data['transfer_fee'] ?? null),
                 'consulting_cents' => Money::parse($data['consulting'] ?? null),
                 'trade_in_description' => $data['trade_in_description'] ?? null,

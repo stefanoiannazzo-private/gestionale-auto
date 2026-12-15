@@ -238,7 +238,8 @@ export default function Show({ sale, documents, revisions, summary, canCorrect, 
                     </Card>
                 )}
 
-                <ContractPanel base={base} data={contract} limits={limits} />
+                {/* Dopo il salvataggio il pannello riparte dalle voci salvate (righe vuote tolte, importi formattati). */}
+                <ContractPanel key={JSON.stringify(contract.terms)} base={base} data={contract} limits={limits} />
 
                 <SaleDocuments base={base} documents={documents} limits={limits} canAdd={!cancelled} canDelete={draft || canCorrect} />
 

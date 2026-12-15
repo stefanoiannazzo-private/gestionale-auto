@@ -1,11 +1,29 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
+import { TrashIcon } from './ConfirmDialog';
 import { Button, Card, Field, formatDateTime } from './ui';
+
+type AccessoryRow = { description: string; amount: string };
+
+/** "1.250,50" / "1250.5" / "80" → centesimi; null se vuoto o non valido (il controllo vero lo fa il server). */
+function toCents(v: string): number | null {
+    const t = v.replace(/[\s€]/g, '');
+    if (t === '') return null;
+    let n: string;
+    if (t.includes(',')) n = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) n = t.replace(/\./g, '');
+    else n = t;
+    if (!/^\d+(\.\d{1,2})?$/.test(n)) return null;
+    return Math.round(parseFloat(n) * 100);
+}
+
+function euro(cents: number): string {
+    return '€ ' + (cents / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 export type ContractPanelData = {
     terms: {
-        accessories_description: string | null;
-        accessories: string;
+        accessories: AccessoryRow[];
         transfer_fee: string;
         consulting: string;
         trade_in_description: string | null;
@@ -46,9 +64,15 @@ const linkBtn = 'inline-block rounded-md border border-neutral-300 bg-white px-4
 export function ContractPanel({ base, data, limits }: { base: string; data: ContractPanelData; limits: { max_mb: number; formats: string } }) {
     const c = data.contract;
     const [busy, setBusy] = useState(false);
-    const form = useForm({
-        accessories_description: data.terms.accessories_description ?? '',
-        accessories: data.terms.accessories,
+    const form = useForm<{
+        accessories: AccessoryRow[];
+        transfer_fee: string;
+        consulting: string;
+        trade_in_description: string;
+        trade_in_value: string;
+        deposit: string;
+    }>({
+        accessories: data.terms.accessories.length > 0 ? data.terms.accessories : [{ description: '', amount: '' }],
         transfer_fee: data.terms.transfer_fee,
         consulting: data.terms.consulting,
         trade_in_description: data.terms.trade_in_description ?? '',
@@ -57,6 +81,18 @@ export function ContractPanel({ base, data, limits }: { base: string; data: Cont
     });
     const e = form.errors as Record<string, string | undefined>;
     const ro = !data.editable;
+    const rows = form.data.accessories;
+
+    function setRow(i: number, key: keyof AccessoryRow, value: string) {
+        form.setData('accessories', rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
+    }
+    function addRow() {
+        form.setData('accessories', [...rows, { description: '', amount: '' }]);
+    }
+    function removeRow(i: number) {
+        const next = rows.filter((_, j) => j !== i);
+        form.setData('accessories', next.length > 0 ? next : [{ description: '', amount: '' }]);
+    }
 
     function save(ev: FormEvent) {
         ev.preventDefault();
@@ -95,17 +131,59 @@ export function ContractPanel({ base, data, limits }: { base: string; data: Cont
                         disabled={ro}
                     />
                     <Field label="Voltura (€)" inputMode="decimal" value={form.data.transfer_fee} onChange={(x) => form.setData('transfer_fee', x.target.value)} error={e.transfer_fee} disabled={ro} />
-                    <div className="sm:col-span-2">
-                        <Field
-                            label="Accessori"
-                            hint="Descrizione, facoltativa."
-                            value={form.data.accessories_description}
-                            onChange={(x) => form.setData('accessories_description', x.target.value)}
-                            error={e.accessories_description}
-                            disabled={ro}
-                        />
-                    </div>
-                    <Field label="Accessori (€)" inputMode="decimal" value={form.data.accessories} onChange={(x) => form.setData('accessories', x.target.value)} error={e.accessories} disabled={ro} />
+                    <fieldset className="sm:col-span-3">
+                        <legend className="text-sm font-medium text-neutral-800">Accessori</legend>
+                        <p className="text-xs text-neutral-500">Uno per riga: descrizione (facoltativa) e importo. Si sommano nel totale.</p>
+                        <div className="mt-2 space-y-3">
+                            {rows.map((row, i) => (
+                                <div key={i} className="grid grid-cols-[1fr_auto] items-end gap-3 sm:grid-cols-3">
+                                    <div className="col-span-2 sm:col-span-2">
+                                        <Field
+                                            label={`Accessorio ${i + 1}`}
+                                            placeholder="es. Tappetini, gancio traino…"
+                                            value={row.description}
+                                            onChange={(x) => setRow(i, 'description', x.target.value)}
+                                            error={e[`accessories.${i}.description`]}
+                                            disabled={ro}
+                                        />
+                                    </div>
+                                    <div className="flex items-end gap-2">
+                                        <Field
+                                            className="flex-1"
+                                            label="Importo (€)"
+                                            inputMode="decimal"
+                                            value={row.amount}
+                                            onChange={(x) => setRow(i, 'amount', x.target.value)}
+                                            error={e[`accessories.${i}.amount`]}
+                                            disabled={ro}
+                                        />
+                                        {!ro && (rows.length > 1 || row.description !== '' || row.amount !== '') && (
+                                            <button
+                                                type="button"
+                                                onClick={() => removeRow(i)}
+                                                aria-label={`Togli accessorio ${i + 1}`}
+                                                title="Togli questo accessorio"
+                                                className="mb-0.5 rounded-md border border-neutral-300 bg-white p-2 text-neutral-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                                            >
+                                                <TrashIcon className="h-5 w-5" />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                        {rows.filter((r) => r.amount.trim() !== '').length > 1 && (
+                            <p className="mt-2 text-sm text-neutral-700">
+                                Totale accessori: <strong>{euro(rows.reduce((sum, r) => sum + (toCents(r.amount) ?? 0), 0))}</strong>
+                            </p>
+                        )}
+                        {e.accessories && <p className="mt-1 text-sm text-red-700">{e.accessories}</p>}
+                        {!ro && (
+                            <button type="button" onClick={addRow} className="mt-3 text-sm font-semibold text-neutral-900 underline underline-offset-2 hover:text-neutral-600">
+                                + Aggiungi accessorio
+                            </button>
+                        )}
+                    </fieldset>
                     <div className="sm:col-span-2">
                         <Field
                             label="Permuta"

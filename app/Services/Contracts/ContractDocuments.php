@@ -50,12 +50,14 @@ class ContractDocuments
                 'title' => trim(implode(' ', array_filter([$v->make?->name, $v->model?->name, $v->version]))) ?: $entry->displayTitle(),
             ],
             'terms' => [
-                'accessories_description' => $sale->accessories_description,
+                'accessories' => array_map(fn (array $i) => [
+                    'description' => $i['description'],
+                    'amount' => $fmt($i['cents']),
+                ], $sale->accessoryItems()),
                 'trade_in_description' => $sale->trade_in_description,
             ],
             'money' => [
                 'price' => $fmt($sale->final_price_cents),
-                'accessories' => $fmt($sale->accessories_cents),
                 'transfer_fee' => $fmt($sale->transfer_fee_cents),
                 'consulting' => $fmt($sale->consulting_cents),
                 'trade_in' => $fmt($sale->trade_in_value_cents),

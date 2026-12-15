@@ -142,7 +142,7 @@ class ContractTest extends TestCase
         $this->assertSame(0, DB::table('contracts')->count());
 
         $this->put($this->url("/pratiche/{$sale}/contratto/voci"), [
-            'accessories_description' => 'Tappetini', 'accessories' => '350', 'transfer_fee' => '420', 'consulting' => '300',
+            'accessories' => [['description' => 'Tappetini', 'amount' => '150'], ['description' => '', 'amount' => ''], ['description' => 'Gancio traino', 'amount' => '200']], 'transfer_fee' => '420', 'consulting' => '300',
             'trade_in_description' => 'Fiat Punto', 'trade_in_value' => '1.500', 'deposit' => '1.000',
         ])->assertSessionHasNoErrors();
 
@@ -168,6 +168,40 @@ class ContractTest extends TestCase
 
         // Il contratto non compare tra gli allegati liberi della pratica.
         $this->get($this->url("/pratiche/{$sale}"))->assertInertia(fn (AssertableInertia $p) => $p->has('documents', 0)->whereNot('contract.contract', null));
+    }
+
+    public function test_accessories_are_a_list_of_rows_summed_into_the_total(): void
+    {
+        $entry = $this->vehicle();
+        $sale = $this->sale($entry, $this->customer());
+
+        $this->put($this->url("/pratiche/{$sale}/contratto/voci"), [
+            'accessories' => [
+                ['description' => 'Tappetini', 'amount' => '100'],
+                ['description' => '  ', 'amount' => ''], // riga vuota: scartata
+                ['description' => 'Minivoltura', 'amount' => '50,50'],
+                ['description' => 'Pellicole', 'amount' => ''],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $row = DB::table('sales')->where('id', $sale)->first();
+        $this->assertSame(15050, (int) $row->accessories_cents);
+        $this->get($this->url("/pratiche/{$sale}"))->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('contract.terms.accessories', [
+                ['description' => 'Tappetini', 'amount' => '100,00'],
+                ['description' => 'Minivoltura', 'amount' => '50,50'],
+                ['description' => 'Pellicole', 'amount' => ''],
+            ]));
+
+        $this->put($this->url("/pratiche/{$sale}/contratto/voci"), [
+            'accessories' => [['description' => 'Tappetini', 'amount' => 'abc']],
+        ])->assertSessionHasErrors('accessories.0.amount');
+
+        // Tolte tutte le righe: nessun accessorio.
+        $this->put($this->url("/pratiche/{$sale}/contratto/voci"), ['accessories' => [['description' => '', 'amount' => '']]])->assertSessionHasNoErrors();
+        $row = DB::table('sales')->where('id', $sale)->first();
+        $this->assertNull($row->accessories_cents);
+        $this->assertNull($row->accessory_items);
     }
 
     public function test_signed_copy_locks_the_contract_and_appears_on_customer_vehicle_and_contracts_list(): void
