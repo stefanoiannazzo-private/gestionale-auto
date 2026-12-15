@@ -65,7 +65,7 @@ export default function Form({ sale, preset, vehicles: initialVehicles, customer
                     La pratica nasce in bozza: puoi completarla e caricare gli allegati con calma. Il veicolo risulta venduto solo quando confermi la pratica.
                 </p>
                 <Card title="Veicolo e cliente">
-                    <p className="mb-4 text-sm text-neutral-600">Scrivi le prime lettere e scegli dall'elenco. Se manca, crealo al volo senza lasciare la pratica.</p>
+                    <p className="mb-4 text-sm text-neutral-600">Scrivi le prime lettere (marca, modello o targa del veicolo; nome, cognome o P.IVA del cliente) e scegli dall'elenco. Se manca, crealo al volo senza lasciare la pratica.</p>
                     <div className="grid gap-5 sm:grid-cols-2">
                         <SearchPicker
                             id="vehicle"
@@ -74,7 +74,7 @@ export default function Form({ sale, preset, vehicles: initialVehicles, customer
                             options={vehicles}
                             onChange={(v) => form.setData('stock_entry_id', v)}
                             error={e.stock_entry_id}
-                            placeholder="+ Aggiungi veicolo… (marca, modello o targa)"
+                            placeholder="+ Aggiungi veicolo…"
                             createLabel={can.includes('vehicles.manage') ? 'Crea nuovo veicolo' : undefined}
                             onCreate={can.includes('vehicles.manage') ? setNewVehicle : undefined}
                         />
@@ -85,7 +85,7 @@ export default function Form({ sale, preset, vehicles: initialVehicles, customer
                             options={customers}
                             onChange={(v) => form.setData('customer_id', v)}
                             error={e.customer_id}
-                            placeholder="+ Aggiungi cliente… (nome, cognome o P.IVA)"
+                            placeholder="+ Aggiungi cliente…"
                             createLabel={can.includes('customers.manage') ? 'Crea nuovo cliente' : undefined}
                             onCreate={can.includes('customers.manage') ? setNewCustomer : undefined}
                         />
