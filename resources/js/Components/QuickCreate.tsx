@@ -36,6 +36,11 @@ function Toggle({ value, options, onChange, label }: { value: string; options: A
     );
 }
 
+/** Porta in vista il primo campo con errore (o l'avviso in alto). */
+function showFirstError() {
+    setTimeout(() => document.querySelector('[role=dialog] [role=alert], [role=dialog] [aria-invalid="true"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0);
+}
+
 const cap = (w: string) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w);
 
 /* ------------------------------------------------------------------ Cliente */
@@ -119,7 +124,10 @@ export function QuickCustomerPanel({
         const res = await postJson<CreatedOption>(url, d);
         setProcessing(false);
         if (res.ok) onCreated(res.data);
-        else setErrors(res.errors);
+        else {
+            setErrors(res.errors);
+            showFirstError();
+        }
     }
 
     return (
@@ -261,7 +269,10 @@ export function QuickVehiclePanel({
         const res = await postJson<CreatedOption>(url, d);
         setProcessing(false);
         if (res.ok) onCreated(res.data);
-        else setErrors(res.errors);
+        else {
+            setErrors(res.errors);
+            showFirstError();
+        }
     }
 
     return (
