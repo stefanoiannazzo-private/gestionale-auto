@@ -28,11 +28,11 @@ class Publishability
             'mileage_km' => ['Chilometri', $entry->mileage_km !== null],
             'fuel' => ['Alimentazione', $v->fuel !== null],
             'base_price' => ['Prezzo di pubblicazione', $entry->base_price_cents !== null && $entry->base_price_cents > 0],
-            'public_description' => ['Descrizione pubblica', filled($entry->public_description)],
             'photos' => ['Almeno una foto con copertina', $entry->photos->contains('is_cover', true)],
         ];
 
         $recommended = [
+            'public_description' => ['Descrizione pubblica', filled($entry->public_description)],
             'version' => ['Versione / allestimento', filled($v->version)],
             'gearbox' => ['Cambio', $v->gearbox !== null],
             'power_kw' => ['Potenza', $v->power_kw !== null],

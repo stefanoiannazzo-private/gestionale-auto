@@ -96,7 +96,7 @@ class SiteController extends Controller
             'startedAt' => encrypt(now()->timestamp),
             'meta' => [
                 'title' => $data['title'].' — '.$data['price'],
-                'description' => Str::limit(trim(implode(' · ', array_filter([$data['year'], $data['mileage'], $data['fuel'], $data['gearbox']])).'. '.strip_tags((string) $data['description'])), 155),
+                'description' => Str::limit(implode('. ', array_filter([implode(' · ', array_filter([$data['year'], $data['mileage'], $data['fuel'], $data['gearbox']])), trim(strip_tags((string) $data['description']))])), 155),
                 'canonical' => $canonical,
                 'image' => $data['photos'][0]['large'] ?? null,
                 'jsonld' => $this->jsonLd($data, $site),

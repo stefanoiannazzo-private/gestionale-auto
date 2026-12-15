@@ -135,6 +135,17 @@ class SiteTest extends TestCase
             ->assertDontSee('noindex');
     }
 
+    public function test_vehicle_without_public_description_can_be_ready_and_published(): void
+    {
+        $id = $this->vehicle(['public_description' => '']);
+
+        $this->assertSame('published', $this->sitePub($id)->state->value);
+        $this->get($this->site("/veicoli/{$id}-fiat-panda-di-prova"))->assertOk()
+            ->assertSee('Fiat Panda di prova')
+            ->assertDontSee('id="desc"', false)
+            ->assertSee('<meta name="description" content="2019 · 48.000 km · Benzina">', false);
+    }
+
     public function test_vehicle_page_offers_the_public_link_only_when_visible_on_the_site(): void
     {
         $published = $this->vehicle();

@@ -247,7 +247,7 @@ class VehicleController extends Controller
 
     public function markReady(StockEntry $stockEntry): RedirectResponse
     {
-        return $this->attempt(fn () => $this->vehicles->markReady($stockEntry), 'Scheda pronta: potrà essere pubblicata quando saranno attivi i canali (Fase 8).');
+        return $this->attempt(fn () => $this->vehicles->markReady($stockEntry), 'Scheda pronta: ora puoi pubblicarla dalla sezione Canali.');
     }
 
     public function markDraft(StockEntry $stockEntry): RedirectResponse
