@@ -362,6 +362,66 @@ class SaleTest extends TestCase
             ->where('summary', null)->where('canCorrect', false));
     }
 
+    public function test_only_cancelled_sales_can_be_deleted_and_files_and_history_go_with_them(): void
+    {
+        $entry = $this->vehicle();
+        $sale = $this->draft($entry, $this->customer());
+        $this->post($this->url("/pratiche/{$sale}/documenti"), ['files' => [$this->pdf('caparra.pdf')]]);
+        $path = DB::table('documents')->value('path');
+        $this->confirm($sale);
+
+        // Confermata: niente cestino e la cancellazione è rifiutata.
+        $this->get($this->url('/pratiche'))->assertInertia(fn (AssertableInertia $p) => $p->where('sales.data.0.can_delete', false));
+        $this->delete($this->url("/pratiche/{$sale}"))->assertSessionHas('error');
+        $this->assertSame(1, DB::table('sales')->count());
+
+        $this->post($this->url("/pratiche/{$sale}/annulla"), ['version' => $this->version($sale), 'reason' => 'Finanziamento rifiutato'])->assertSessionHas('status');
+        $this->get($this->url('/pratiche'))->assertInertia(fn (AssertableInertia $p) => $p->where('sales.data.0.can_delete', true));
+
+        // Un operatore non vede il cestino e non può cancellare.
+        $operator = $this->makeUser($this->alfa, UserRole::Operator, 'op@alfa.test');
+        $this->loginTenantUser($operator)->get($this->url('/pratiche'))->assertInertia(fn (AssertableInertia $p) => $p->where('sales.data.0.can_delete', false));
+        $this->delete($this->url("/pratiche/{$sale}"))->assertForbidden();
+
+        // Un altro rivenditore non la raggiunge.
+        $beta = $this->makeTenant('beta');
+        $this->loginTenantUser($this->makeUser($beta, UserRole::Admin, 'admin@beta.test'));
+        $this->delete($this->tenantUrl($beta, "/gestionale/pratiche/{$sale}"))->assertNotFound();
+
+        $this->loginTenantUser($this->admin)->delete($this->url("/pratiche/{$sale}"), ['stato' => 'cancelled'])
+            ->assertRedirect($this->url('/pratiche?stato=cancelled'))->assertSessionHas('status');
+
+        $this->assertSame(0, DB::table('sales')->count());
+        $this->assertSame(0, DB::table('sale_revisions')->count());
+        $this->assertSame(0, DB::table('documents')->count());
+        Storage::disk('private')->assertMissing($path);
+        // Il veicolo resta in vendita e la cancellazione resta nel registro attività con i dati essenziali.
+        $this->assertSame(CommercialStatus::ForSale->value, DB::table('stock_entries')->where('id', $entry)->value('commercial_status'));
+        $log = DB::table('audit_logs')->where('action', 'sale.deleted')->first();
+        $this->assertNotNull($log);
+        $meta = json_decode($log->metadata, true);
+        $this->assertSame('Rossi Mario', $meta['cliente'] ?? null);
+        $this->assertSame('Finanziamento rifiutato', $meta['motivo_annullamento']);
+        $this->assertSame(['caparra.pdf'], $meta['allegati']);
+        $this->get($this->url('/attivita'))->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('logs.data.0.action', 'Pratica annullata cancellata')
+            ->where('logs.data.0.subject', fn ($v) => str_contains((string) $v, "Pratica n. {$sale} (cancellata)")));
+
+        // Il veicolo si vende ancora normalmente.
+        $again = $this->draft($entry, $this->customer('Verdi', 'Lucia'));
+        $this->confirm($again)->assertSessionHas('status');
+    }
+
+    public function test_a_cancelled_draft_can_be_deleted_too(): void
+    {
+        $sale = $this->draft($this->vehicle(), $this->customer());
+        $this->delete($this->url("/pratiche/{$sale}"))->assertSessionHas('error');
+        $this->post($this->url("/pratiche/{$sale}/annulla-bozza"), ['version' => $this->version($sale)])->assertSessionHas('status');
+        $this->delete($this->url("/pratiche/{$sale}"))->assertRedirect($this->url('/pratiche'));
+        $this->assertSame(0, DB::table('sales')->count());
+        $this->get($this->url("/pratiche/{$sale}"))->assertNotFound();
+    }
+
     public function test_pages_render_and_draft_can_be_cancelled(): void
     {
         $entry = $this->vehicle();

@@ -4,7 +4,9 @@ namespace App\Services\Sales;
 
 use App\Enums\CommercialStatus;
 use App\Enums\SaleStatus;
+use App\Models\Contract;
 use App\Models\Customer;
+use App\Models\Document;
 use App\Models\Sale;
 use App\Models\SaleRevision;
 use App\Models\StockEntry;
@@ -12,6 +14,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Outbox\Outbox;
 use App\Support\Money;
+use App\Support\Tenancy\TenantStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -22,7 +25,11 @@ use Illuminate\Support\Facades\DB;
  */
 class SaleService
 {
-    public function __construct(private readonly AuditLogger $audit, private readonly Outbox $outbox) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly Outbox $outbox,
+        private readonly TenantStorage $storage,
+    ) {}
 
     /** @param  array{stock_entry_id: int, customer_id: int, sale_date: ?string, final_price_cents: ?int, notes: ?string}  $data */
     public function saveDraft(?Sale $sale, array $data, User $by, ?int $expectedVersion = null): Sale
@@ -216,6 +223,63 @@ class SaleService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Cancellazione definitiva di una pratica annullata (permesso sales.correct): spariscono
+     * pratica, storico delle rettifiche, contratto e allegati (righe e file). Il veicolo non
+     * cambia: annullando la pratica era già tornato in vendita (o non era mai stato venduto).
+     * Nel registro attività resta una voce con i dati essenziali della pratica cancellata.
+     *
+     * @return array{number: int, customer: string, vehicle: string, documents: int}
+     */
+    public function deleteCancelled(Sale $sale, User $by): array
+    {
+        return DB::transaction(function () use ($sale) {
+            $sale = Sale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            if ($sale->status !== SaleStatus::Cancelled) {
+                throw new SaleException('Si cancellano solo le pratiche annullate.');
+            }
+            $sale->loadMissing(['customer', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model']);
+
+            $documents = Document::query()->where('sale_id', $sale->id)->get();
+            $plate = $sale->snapshot['vehicle']['plate'] ?? $sale->stockEntry?->vehicle?->plate;
+            $summary = [
+                'number' => $sale->id,
+                'customer' => $sale->customerName(),
+                'vehicle' => $sale->vehicleTitle(),
+                'documents' => $documents->count(),
+            ];
+
+            // Ordine imposto dalle chiavi esterne: contratto → allegati → rettifiche → pratica.
+            Contract::query()->where('sale_id', $sale->id)->delete();
+            $paths = $documents->pluck('path')->filter(fn ($p) => is_string($p) && $this->storage->owns($p))->values()->all();
+            Document::query()->whereKey($documents->modelKeys())->delete();
+            SaleRevision::query()->where('sale_id', $sale->id)->delete();
+            $sale->delete();
+
+            // File cancellati solo a transazione riuscita: un errore non lascia record senza file.
+            DB::afterCommit(function () use ($paths) {
+                if ($paths !== []) {
+                    $this->storage->disk()->delete($paths);
+                }
+            });
+
+            $this->audit->log('sale.deleted', $sale, array_filter([
+                'stock_entry_id' => $sale->stock_entry_id,
+                'cliente' => $summary['customer'],
+                'veicolo' => $summary['vehicle'],
+                'targa' => $plate,
+                'data_vendita' => $sale->sale_date?->toDateString(),
+                'prezzo' => Money::format($sale->final_price_cents),
+                'annullata_il' => $sale->cancelled_at?->toDateString(),
+                'motivo_annullamento' => $sale->cancellation_reason,
+                'era_confermata' => $sale->confirmed_at !== null,
+                'allegati' => $documents->map(fn (Document $d) => $d->original_name)->values()->all(),
+            ], fn ($v) => $v !== null && $v !== []), $sale->tenant_id);
+
+            return $summary;
+        });
     }
 
     /** @return array<string, mixed> */

@@ -228,6 +228,23 @@ class SaleController extends Controller
         return back()->with('status', 'Vendita annullata: il veicolo è tornato in vendita. La ripubblicazione sui canali resta una scelta manuale.');
     }
 
+    /** Cancellazione definitiva di una pratica annullata, dal cestino dell'elenco (sales.correct). */
+    public function destroy(Request $request, Sale $sale): RedirectResponse
+    {
+        try {
+            $deleted = $this->sales->deleteCancelled($sale, $request->user());
+        } catch (SaleException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('gestionale.sales.index', array_filter($request->only(['stato', 'q'])))
+            ->with('status', "Pratica n. {$deleted['number']} cancellata definitivamente".match (true) {
+                $deleted['documents'] === 1 => ', con il suo allegato.',
+                $deleted['documents'] > 1 => ", con i suoi {$deleted['documents']} allegati.",
+                default => '.',
+            });
+    }
+
     public function storeDocuments(Request $request, Sale $sale): RedirectResponse
     {
         if ($sale->status === SaleStatus::Cancelled) {
@@ -433,6 +450,7 @@ class SaleController extends Controller
             'vehicle' => ['id' => $s->stock_entry_id, 'title' => $s->vehicleTitle(), 'plate' => $s->snapshot['vehicle']['plate'] ?? $s->stockEntry?->vehicle?->plate],
             'documents_count' => $s->documents_count ?? $s->documents()->count(),
             'can_edit' => $s->status === SaleStatus::Draft && $user instanceof User,
+            'can_delete' => $s->status === SaleStatus::Cancelled && $user instanceof User && $user->hasPermission(Permission::SalesCorrect),
         ];
     }
 

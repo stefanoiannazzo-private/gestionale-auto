@@ -75,6 +75,7 @@ final class AuditLabels
         'sale.draft_cancelled' => 'Bozza di pratica annullata',
         'sale.corrected' => 'Vendita rettificata',
         'sale.cancelled' => 'Vendita confermata annullata',
+        'sale.deleted' => 'Pratica annullata cancellata',
         'import.uploaded' => 'Documento di acquisto caricato per importazione',
         'import.viewed' => 'Documento importato consultato',
         'import.confirmed' => 'Dati importati confermati',

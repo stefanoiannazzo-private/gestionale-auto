@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
+import ConfirmDialog, { TrashIcon } from '../../../Components/ConfirmDialog';
 import { Button, Card, EmptyState, Pagination, StatusBadge, formatDate } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { Paginated, SharedProps } from '../../../types';
@@ -13,6 +14,7 @@ type Row = {
     customer: { id: number; name: string };
     vehicle: { id: number; title: string; plate: string | null };
     documents_count: number;
+    can_delete: boolean;
 };
 type Props = { sales: Paginated<Row>; filters: { stato: string | null; q: string }; statusOptions: Array<{ value: string; label: string }> };
 
@@ -26,6 +28,24 @@ export default function Index({ sales, filters, statusOptions }: Props) {
         const s = next?.stato ?? stato;
         router.get(base, { q: q || undefined, stato: s || undefined }, { preserveState: true, replace: true });
     }
+    const [toDelete, setToDelete] = useState<Row | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    const closeDialog = useCallback(() => setToDelete(null), []);
+    const anyDeletable = sales.data.some((s) => s.can_delete);
+
+    function destroy() {
+        if (!toDelete) return;
+        router.delete(`${base}/${toDelete.id}`, {
+            data: { q: filters.q || undefined, stato: filters.stato || undefined },
+            preserveScroll: true,
+            onStart: () => setDeleting(true),
+            onFinish: () => {
+                setDeleting(false);
+                setToDelete(null);
+            },
+        });
+    }
+
     function submit(e: FormEvent) {
         e.preventDefault();
         apply();
@@ -80,8 +100,8 @@ export default function Index({ sales, filters, statusOptions }: Props) {
                 ) : (
                     <ul className="divide-y divide-neutral-100">
                         {sales.data.map((s) => (
-                            <li key={s.id}>
-                                <Link href={`${base}/${s.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-neutral-50">
+                            <li key={s.id} className="flex items-center gap-2">
+                                <Link href={`${base}/${s.id}`} className="flex min-w-0 grow flex-wrap items-center justify-between gap-3 py-3 hover:bg-neutral-50">
                                     <div className="min-w-0">
                                         <p className="font-medium text-brand-800">
                                             Pratica n. {s.id} · {s.customer.name}
@@ -101,12 +121,50 @@ export default function Index({ sales, filters, statusOptions }: Props) {
                                         </span>
                                     </div>
                                 </Link>
+                                {anyDeletable && (
+                                    <div className="flex w-10 shrink-0 justify-end">
+                                        {s.can_delete && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setToDelete(s)}
+                                                title="Cancella la pratica"
+                                                aria-label={`Cancella la pratica n. ${s.id}`}
+                                                className="flex h-9 w-9 items-center justify-center rounded-md text-neutral-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-red-700"
+                                            >
+                                                <TrashIcon className="h-5 w-5" />
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
                             </li>
                         ))}
                     </ul>
                 )}
                 <Pagination meta={sales} />
             </Card>
+            <ConfirmDialog
+                open={toDelete !== null}
+                title={toDelete ? `Cancellare la pratica n. ${toDelete.id}?` : ''}
+                confirmLabel="Cancella"
+                processing={deleting}
+                onConfirm={destroy}
+                onClose={closeDialog}
+            >
+                {toDelete && (
+                    <>
+                        <p>
+                            <strong>{toDelete.customer.name}</strong>
+                            {toDelete.vehicle.title && toDelete.vehicle.title !== '—' ? ` · ${toDelete.vehicle.title}` : ''}
+                            {toDelete.vehicle.plate ? ` · ${toDelete.vehicle.plate}` : ''}
+                        </p>
+                        <p>
+                            La pratica annullata sparisce dall'elenco, dalla scheda del cliente e da quella del veicolo
+                            {toDelete.documents_count > 0 ? `, insieme ${toDelete.documents_count === 1 ? 'al suo allegato' : `ai suoi ${toDelete.documents_count} allegati`} e all'eventuale contratto` : ''}. Il veicolo non cambia stato.
+                        </p>
+                        <p className="font-medium text-red-800">L'operazione non si può annullare. Nel registro attività resterà traccia della cancellazione.</p>
+                    </>
+                )}
+            </ConfirmDialog>
         </GestionaleLayout>
     );
 }

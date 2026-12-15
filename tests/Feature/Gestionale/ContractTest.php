@@ -215,6 +215,29 @@ class ContractTest extends TestCase
         $this->put($this->url("/pratiche/{$sale}/contratto/voci"), ['consulting' => '400'])->assertSessionHas('status');
     }
 
+    public function test_deleting_a_cancelled_sale_removes_its_contract_and_signed_copy(): void
+    {
+        $entry = $this->vehicle();
+        $sale = $this->sale($entry, $this->customer());
+        $this->conditionReport($entry);
+        $this->post($this->url("/pratiche/{$sale}/contratto"))->assertSessionHas('status');
+        $this->post($this->url("/pratiche/{$sale}/contratto/firmato"), ['file' => $this->signedPdf()])->assertSessionHas('status');
+        $paths = DB::table('documents')->where('sale_id', $sale)->pluck('path');
+        $this->assertCount(2, $paths);
+
+        $this->post($this->url("/pratiche/{$sale}/annulla-bozza"))->assertSessionHas('status');
+        $this->delete($this->url("/pratiche/{$sale}"))->assertSessionHas('status');
+
+        $this->assertSame(0, DB::table('contracts')->count());
+        $this->assertSame(0, DB::table('documents')->where('sale_id', $sale)->count());
+        foreach ($paths as $path) {
+            Storage::disk('private')->assertMissing($path);
+        }
+        // Lo stato d'uso appartiene al veicolo e resta.
+        $this->assertSame(1, DB::table('condition_reports')->where('stock_entry_id', $entry)->count());
+        $this->get($this->url('/contratti'))->assertInertia(fn (AssertableInertia $p) => $p->has('contracts.data', 0));
+    }
+
     public function test_contracts_are_tenant_isolated(): void
     {
         $entry = $this->vehicle();

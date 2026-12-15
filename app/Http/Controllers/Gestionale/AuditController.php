@@ -36,6 +36,15 @@ class AuditController extends Controller
             ->mapWithKeys(fn (StockEntry $e) => [$e->id => 'Veicolo: '.$e->displayTitle()]);
         $sales = Sale::query()->with(['customer', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model'])->whereKey($logs->getCollection()->where('subject_type', 'Sale')->pluck('subject_id'))->get()
             ->mapWithKeys(fn (Sale $s) => [$s->id => 'Pratica n. '.$s->id.' · '.$s->vehicleTitle()]);
+        // Pratiche cancellate: il nome resta leggibile grazie alla voce di cancellazione.
+        $missingSales = $logs->getCollection()->where('subject_type', 'Sale')->pluck('subject_id')->filter()->unique()->diff($sales->keys());
+        if ($missingSales->isNotEmpty()) {
+            AuditLog::query()->where('tenant_id', $context->idOrFail())->where('action', 'sale.deleted')->where('subject_type', 'Sale')
+                ->whereIn('subject_id', $missingSales)->get()
+                ->each(function (AuditLog $d) use ($sales) {
+                    $sales[$d->subject_id] = 'Pratica n. '.$d->subject_id.' (cancellata) · '.($d->metadata['cliente'] ?? '—').' · '.($d->metadata['veicolo'] ?? '—');
+                });
+        }
 
         return Inertia::render('Gestionale/Audit/Index', [
             'logs' => $logs->through(fn (AuditLog $a) => [

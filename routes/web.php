@@ -197,6 +197,7 @@ Route::middleware(['tenant.host', 'noindex'])
                     Route::middleware('can:sales.correct')->group(function () {
                         Route::post('{sale}/rettifica', [Gestionale\SaleController::class, 'correct'])->name('correct');
                         Route::post('{sale}/annulla', [Gestionale\SaleController::class, 'cancelConfirmed'])->name('cancel');
+                        Route::delete('{sale}', [Gestionale\SaleController::class, 'destroy'])->name('destroy');
                     });
                     Route::post('{sale}/documenti', [Gestionale\SaleController::class, 'storeDocuments'])->name('documents.store');
                     Route::get('{sale}/documenti/{document}', [Gestionale\SaleController::class, 'downloadDocument'])->name('documents.show');
