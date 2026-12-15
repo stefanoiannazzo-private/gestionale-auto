@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { BackButton } from '../Components/BackButton';
 import Flash from '../Components/Flash';
 import { InstallBanner, openInstallBanner, useCanInstall } from '../Components/InstallBanner';
 import { UpdateBanner } from '../Components/UpdateBanner';
@@ -432,6 +433,7 @@ export default function GestionaleLayout({ children, title, actions }: { childre
                         </div>
                     </header>
                     <main id="contenuto" className="mx-auto max-w-5xl space-y-6 px-4 pb-36 pt-6 lg:py-8">
+                        <BackButton base={gestionalePath} />
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <h1 className="text-2xl font-bold">{title}</h1>
                             {actions}
