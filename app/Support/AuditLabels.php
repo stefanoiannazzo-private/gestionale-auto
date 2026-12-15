@@ -79,6 +79,7 @@ final class AuditLabels
         'import.uploaded' => 'Documento di acquisto caricato per importazione',
         'import.viewed' => 'Documento importato consultato',
         'import.confirmed' => 'Dati importati confermati',
+        'import.read_in_browser' => 'Scansione letta nel browser',
         'import.discarded' => 'Importazione scartata',
     ];
 

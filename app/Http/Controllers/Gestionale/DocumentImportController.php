@@ -132,6 +132,10 @@ class DocumentImportController extends Controller
                 'parser' => $import->parser,
                 'extracted_text' => $import->extracted_text,
                 'warnings' => $import->warnings ?? [],
+                'details' => $this->details($import->details, $economics),
+                // Scansione senza OCR sul server: si può leggere nel browser di chi la sta guardando.
+                'can_read_in_browser' => $import->status->isOpen() && ! in_array($import->status, [ImportStatus::Queued, ImportStatus::Processing], true)
+                    && ! in_array($import->text_source, ['pdf_text', 'ocr_browser'], true) && app(OcrEngine::class)->name() === 'none',
                 'error' => $import->error,
                 'created_at' => $import->created_at?->toIso8601String(),
                 'created_by' => $import->creator?->name,
@@ -182,6 +186,7 @@ class DocumentImportController extends Controller
             'apply' => ['array'],
             'apply.*' => ['string', Rule::in([...DocumentImportService::FIELDS, 'purchase_price'])],
             'ignore_plate_match' => ['boolean'],
+            'add_fees' => ['boolean'],
             'type' => ['nullable', 'required_if:mode,new', Rule::enum(VehicleType::class)],
             'make' => ['nullable', 'required_if:mode,new', 'string', 'max:80'],
             'model' => ['nullable', 'string', 'max:80'],
@@ -205,13 +210,26 @@ class DocumentImportController extends Controller
         $apply = array_map(fn ($k) => $k === 'purchase_price' ? 'purchase_price_cents' : $k, $data['apply'] ?? []);
 
         try {
-            $entry = $this->imports->confirm($import, $values, $data['mode'], $data['target_id'] ?? null, $apply, (bool) ($data['ignore_plate_match'] ?? false), $user, $economics);
+            $entry = $this->imports->confirm($import, $values, $data['mode'], $data['target_id'] ?? null, $apply, (bool) ($data['ignore_plate_match'] ?? false), $user, $economics, (bool) ($data['add_fees'] ?? false));
         } catch (ImportException $e) {
             return back()->with('error', $e->getMessage());
         }
 
         return redirect()->route('gestionale.vehicles.show', $entry)
             ->with('status', 'Dati confermati. La scheda resta in bozza: completala e rendila pronta quando vuoi. Il documento è tra i documenti d\'acquisto.');
+    }
+
+    /** Testo ricavato nel browser da una scansione (il server non ha l'OCR). */
+    public function readText(Request $request, DocumentImport $import): RedirectResponse
+    {
+        $data = $request->validate(['text' => ['required', 'string', 'max:100000']], ['text.required' => 'Dalla scansione non è uscito testo.']);
+        try {
+            $this->imports->processBrowserText($import, $data['text']);
+        } catch (ImportException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', 'Scansione letta: controlla i dati proposti.');
     }
 
     public function discard(DocumentImport $import): RedirectResponse
@@ -223,6 +241,34 @@ class DocumentImportController extends Controller
         }
 
         return redirect()->route('gestionale.imports.index')->with('status', 'Importazione scartata: il file è stato eliminato.');
+    }
+
+    /**
+     * Riepilogo del contratto (fornitore, ordine, righe). Gli importi solo a chi vede i dati economici.
+     *
+     * @param  array<string, mixed>|null  $d
+     * @return array<string, mixed>|null
+     */
+    private function details(?array $d, bool $economics): ?array
+    {
+        if ($d === null) {
+            return null;
+        }
+        $money = fn ($c) => $economics && $c !== null ? number_format(((int) $c) / 100, 2, ',', '.') : null;
+
+        return [
+            'title' => (string) ($d['title'] ?? 'Contratto di acquisto'),
+            'supplier' => $d['supplier']['name'] ?? null,
+            'supplier_vat' => $d['supplier']['vat_number'] ?? null,
+            'order_number' => $d['order_number'] ?? null,
+            'stock_id' => $d['stock_id'] ?? null,
+            'margin_scheme' => ($d['vehicle_vat_key'] ?? null) === 'M',
+            'vehicle' => $money($d['vehicle_cents'] ?? null),
+            'fees' => $economics ? array_map(fn ($f) => ['description' => (string) $f['description'], 'amount' => $money($f['amount_cents'] ?? null), 'reverse_charge' => ($f['vat_key'] ?? null) === 'I'], $d['fees'] ?? []) : [],
+            'fees_total' => $money($d['fees_cents'] ?? null),
+            'total' => $money($d['total_cents'] ?? null),
+            'fees_addable' => $economics && array_filter($d['fees'] ?? [], fn ($f) => ($f['amount_cents'] ?? 0) > 0) !== [],
+        ];
     }
 
     /** @return array<string, string> valori attuali della scheda esistente, per il confronto */

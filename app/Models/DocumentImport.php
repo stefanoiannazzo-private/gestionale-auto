@@ -28,6 +28,7 @@ class DocumentImport extends Model
             'status' => ImportStatus::class,
             'fields' => 'array',
             'warnings' => 'array',
+            'details' => 'array',
             'size' => 'integer',
             'attempts' => 'integer',
             'processed_at' => 'datetime',

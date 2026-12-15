@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Imports\Parsers\Auto1ContractParser;
 use App\Services\Imports\Parsers\GenericIdentifiersParser;
 
 /*
@@ -21,8 +22,9 @@ return [
     'max_kb' => (int) env('IMPORT_MAX_KB', 20480),
     'mimes' => ['application/pdf', 'image/jpeg', 'image/png'],
     // Parser in ordine di priorità: il primo che riconosce il documento lo interpreta.
-    // Il parser del documento reale del rivenditore si aggiunge qui quando arriva il campione (F7.4).
+    // Il contratto AUTO1 è il documento d'acquisto reale del rivenditore (F7.4); il generico resta per gli altri.
     'parsers' => [
+        Auto1ContractParser::class,
         GenericIdentifiersParser::class,
     ],
 ];

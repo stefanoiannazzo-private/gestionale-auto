@@ -1,10 +1,24 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { readScan } from '../../../lib/scanOcr';
 import { Button, Card, StatusBadge, cx, formatDateTime } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
 
 type FieldRow = { key: string; label: string; value: string; from_document: boolean };
+type Details = {
+    title: string;
+    supplier: string | null;
+    supplier_vat: string | null;
+    order_number: string | null;
+    stock_id: string | null;
+    margin_scheme: boolean;
+    vehicle: string | null;
+    fees: Array<{ description: string; amount: string | null; reverse_charge: boolean }>;
+    fees_total: string | null;
+    total: string | null;
+    fees_addable: boolean;
+};
 type Match = { vehicle_id: number; by: 'telaio' | 'targa'; title: string; open_entry_id: number | null; current: Record<string, string> };
 type Props = {
     import: {
@@ -19,6 +33,8 @@ type Props = {
         parser: string | null;
         extracted_text: string | null;
         warnings: string[];
+        details: Details | null;
+        can_read_in_browser: boolean;
         error: string | null;
         created_at: string;
         created_by: string | null;
@@ -33,7 +49,7 @@ type Props = {
     canEconomics: boolean;
 };
 
-const sourceLabel: Record<string, string> = { pdf_text: 'testo del PDF', ocr: 'scansione (OCR)', none: 'nessuno' };
+const sourceLabel: Record<string, string> = { pdf_text: 'testo del PDF', ocr: 'scansione (OCR)', ocr_browser: 'scansione letta sul dispositivo', none: 'nessuno' };
 type Mode = 'new' | 'new_cycle' | 'update';
 // Confronto senza spazi, punti e maiuscole: «ZZ 002 DM» e «ZZ002DM» sono lo stesso valore.
 const same = (s: string) => s.replace(/[\s.\-/]/g, '').toUpperCase();
@@ -125,6 +141,7 @@ export default function Show({ import: imp, fields, matches, types, catalog }: P
                             )}
                         </div>
                     )}
+                    {imp.can_read_in_browser && <ScanReader base={base} fileUrl={imp.file_url} mime={imp.mime} again={imp.status === 'needs_review'} />}
                     {imp.warnings.length > 0 && (
                         <ul className="list-disc space-y-1 rounded-md border border-amber-200 bg-amber-50 py-3 pr-4 pl-8 text-sm text-amber-950">
                             {imp.warnings.map((w) => (
@@ -132,6 +149,7 @@ export default function Show({ import: imp, fields, matches, types, catalog }: P
                             ))}
                         </ul>
                     )}
+                    {imp.details && <ContractSummary details={imp.details} />}
                     {imp.open && (
                         <ReviewForm
                             key={`${imp.status}-${imp.id}`}
@@ -143,6 +161,8 @@ export default function Show({ import: imp, fields, matches, types, catalog }: P
                             vinMatch={vinMatch}
                             initialMode={initialMode}
                             initialTarget={initialTarget}
+                            feesAddable={imp.details?.fees_addable ?? false}
+                            feesTotal={imp.details?.fees_total ?? null}
                         />
                     )}
                 </div>
@@ -160,6 +180,8 @@ function ReviewForm({
     vinMatch,
     initialMode,
     initialTarget,
+    feesAddable,
+    feesTotal,
 }: {
     base: string;
     fields: FieldRow[];
@@ -169,6 +191,8 @@ function ReviewForm({
     vinMatch: boolean;
     initialMode: Mode;
     initialTarget: string;
+    feesAddable: boolean;
+    feesTotal: string | null;
 }) {
     const initialValues = Object.fromEntries(fields.map((f) => [f.key, f.value]));
     const target = (mode: Mode, id: string) => matches.find((m) => String(mode === 'update' ? m.open_entry_id : m.vehicle_id) === id);
@@ -193,6 +217,7 @@ function ReviewForm({
     const models = makes.find((m) => m.name.toLowerCase() === (v.make ?? '').toLowerCase())?.models ?? [];
     const plateOnly = matches.length > 0 && !vinMatch;
     const [differentVehicle, setDifferentVehicle] = useState(false);
+    const [addFees, setAddFees] = useState(feesAddable);
     const current = mode === 'new' ? null : target(mode, targetId);
 
     function choose(nextMode: Mode, id: string) {
@@ -203,7 +228,7 @@ function ReviewForm({
 
     function submit(ev: FormEvent) {
         ev.preventDefault();
-        form.transform((d) => ({ ...d, mode, target_id: mode === 'new' ? null : targetId, apply: mode === 'new' ? [] : apply, ignore_plate_match: differentVehicle }));
+        form.transform((d) => ({ ...d, mode, target_id: mode === 'new' ? null : targetId, apply: mode === 'new' ? [] : apply, ignore_plate_match: differentVehicle, add_fees: feesAddable && addFees }));
         form.post(`${base}/conferma`, { preserveScroll: true });
     }
 
@@ -319,6 +344,16 @@ function ReviewForm({
                 {e.target_id && <p className="mt-2 text-sm text-red-700">{e.target_id}</p>}
             </Card>
 
+            {feesAddable && (
+                <label className="flex items-start gap-2 rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm">
+                    <input type="checkbox" className="mt-1" checked={addFees} onChange={(x) => setAddFees(x.target.checked)} />
+                    <span>
+                        Registra le commissioni AUTO1{feesTotal ? ` (${feesTotal} €)` : ''} come spese del veicolo
+                        <span className="block text-xs text-neutral-600">Una voce per commissione, fornitore AUTO1, senza IVA (inversione contabile). Le ritrovi in Costi e entrano nel margine.</span>
+                    </span>
+                </label>
+            )}
+
             <div className="flex flex-wrap items-center gap-3">
                 <Button type="submit" disabled={form.processing || (mode === 'new' && plateOnly && !differentVehicle)}>
                     {mode === 'new' ? 'Crea la scheda in bozza' : mode === 'update' ? `Aggiorna ${apply.length === 1 ? '1 campo' : `${apply.length} campi`}` : 'Apri il nuovo ingresso'}
@@ -340,5 +375,65 @@ function ReviewForm({
             </div>
             <p className="text-xs text-neutral-500">Confermando, il documento viene allegato ai documenti d'acquisto dell'ingresso. La scheda resta in bozza: nulla viene pubblicato.</p>
         </form>
+    );
+}
+
+/** Riepilogo del contratto riconosciuto: dati che non sono campi della scheda. */
+function ContractSummary({ details: d }: { details: Details }) {
+    const row = (label: string, value: string | null | undefined) =>
+        value ? (
+            <div className="flex justify-between gap-4 py-1">
+                <dt className="text-neutral-600">{label}</dt>
+                <dd className="text-right font-medium">{value}</dd>
+            </div>
+        ) : null;
+    return (
+        <Card title={d.title}>
+            <dl className="divide-y divide-neutral-100 text-sm">
+                {row('Venditore', d.supplier ? `${d.supplier}${d.supplier_vat ? ` · P. IVA ${d.supplier_vat}` : ''}` : null)}
+                {row('Numero d\'ordine', d.order_number)}
+                {row('Codice stock AUTO1', d.stock_id)}
+                {row('Prezzo del veicolo', d.vehicle ? `${d.vehicle} €${d.margin_scheme ? ' · regime del margine' : ''}` : null)}
+                {d.fees.map((f) => row(f.description, f.amount ? `${f.amount} €${f.reverse_charge ? ' · inversione contabile' : ''}` : 'non leggibile'))}
+                {row('Totale da pagare', d.total ? `${d.total} €` : null)}
+            </dl>
+        </Card>
+    );
+}
+
+/** Lettura di una scansione sul dispositivo di chi guarda: al server va solo il testo. */
+function ScanReader({ base, fileUrl, mime, again }: { base: string; fileUrl: string; mime: string; again: boolean }) {
+    const [state, setState] = useState<{ busy: boolean; message: string; ratio: number; error: string | null }>({ busy: false, message: '', ratio: 0, error: null });
+
+    async function run() {
+        setState({ busy: true, message: 'Avvio…', ratio: 0, error: null });
+        try {
+            const text = await readScan(fileUrl, mime, (message, ratio) => setState((s) => ({ ...s, message, ratio })));
+            router.post(`${base}/testo-scansione`, { text }, { preserveScroll: true, onFinish: () => setState((s) => ({ ...s, busy: false })) });
+        } catch {
+            setState({ busy: false, message: '', ratio: 0, error: 'Non sono riuscito a leggere la scansione su questo dispositivo. Riprova da un computer o inserisci i dati a mano.' });
+        }
+    }
+
+    return (
+        <Card title="Leggi la scansione">
+            <p className="text-sm text-neutral-700">
+                {again ? 'Se i dati proposti sono pochi, puoi leggere il documento come scansione. ' : ''}
+                La lettura avviene qui, sul tuo dispositivo: il documento non viene inviato a nessuno. Ci vogliono da 10 a 40 secondi.
+            </p>
+            {state.busy ? (
+                <div className="mt-3" role="status">
+                    <div className="h-2 overflow-hidden rounded bg-neutral-100">
+                        <div className="h-2 rounded bg-brand-700 transition-all" style={{ width: `${Math.round(state.ratio * 100)}%` }} />
+                    </div>
+                    <p className="mt-1 text-xs text-neutral-600">{state.message}</p>
+                </div>
+            ) : (
+                <Button type="button" className="mt-3" onClick={run}>
+                    Leggi la scansione
+                </Button>
+            )}
+            {state.error && <p className="mt-2 text-sm text-red-700">{state.error}</p>}
+        </Card>
     );
 }

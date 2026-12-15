@@ -43,7 +43,7 @@ class TextExtractor
     private function ocrImage(string $path): ExtractedText
     {
         if (! $this->ocr->available()) {
-            throw new ImportException('È un\'immagine e la lettura automatica delle scansioni non è attiva: inserisci i dati a mano guardando il documento.');
+            throw new ImportException('È una foto o una scansione: premi «Leggi la scansione» per leggerla sul tuo dispositivo, oppure inserisci i dati a mano guardando il documento.');
         }
 
         return $this->checked($this->ocr->recognize($path));
@@ -52,7 +52,7 @@ class TextExtractor
     private function ocrPdf(string $path): ExtractedText
     {
         if (! $this->ocr->available()) {
-            throw new ImportException('Il PDF non contiene testo (è una scansione) e la lettura automatica delle scansioni non è attiva: inserisci i dati a mano guardando il documento.');
+            throw new ImportException('Il PDF è una scansione senza testo: premi «Leggi la scansione» per leggerla sul tuo dispositivo, oppure inserisci i dati a mano guardando il documento.');
         }
         $dir = sys_get_temp_dir().'/import-'.bin2hex(random_bytes(6));
         mkdir($dir);

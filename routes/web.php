@@ -240,6 +240,7 @@ Route::middleware(['tenant.host', 'noindex'])
                     Route::get('{import}', [Gestionale\DocumentImportController::class, 'show'])->name('show');
                     Route::get('{import}/file', [Gestionale\DocumentImportController::class, 'file'])->name('file');
                     Route::post('{import}/riprova', [Gestionale\DocumentImportController::class, 'retry'])->name('retry');
+                    Route::post('{import}/testo-scansione', [Gestionale\DocumentImportController::class, 'readText'])->name('read-text');
                     Route::post('{import}/conferma', [Gestionale\DocumentImportController::class, 'confirm'])->name('confirm');
                     Route::post('{import}/scarta', [Gestionale\DocumentImportController::class, 'discard'])->name('discard');
                 });

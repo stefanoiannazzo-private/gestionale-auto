@@ -49,10 +49,17 @@ export default function Index({ imports, filters, statusOptions, ocrActive, limi
                     <p className="mb-4 text-sm text-neutral-700">
                         Il documento resta privato nel gestionale. I dati letti sono solo una proposta: li controlli, li correggi e decidi tu se creare una scheda nuova o aggiornare quella esistente. Nulla viene salvato o pubblicato senza la tua conferma.
                     </p>
-                    <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-                        Il riconoscimento è ancora generico: individua telaio, targa, chilometri e data di immatricolazione quando sono scritti in modo chiaro. Sarà tarato sul vostro documento di acquisto appena avremo un campione.
-                        {ocrActive ? '' : ' Le scansioni e le foto non vengono lette: si compilano a mano guardando il documento.'}
-                    </p>
+                    <div className="mb-4 space-y-1.5 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+                        <p>
+                            <strong>Contratto AUTO1:</strong> viene riconosciuto da solo. Compila marca, modello, versione, telaio, targa, chilometri, prima immatricolazione, data e prezzo di acquisto, e propone le commissioni AUTO1 come spese del veicolo.
+                        </p>
+                        <p>Altri documenti: vengono cercati solo telaio, targa, chilometri e data di immatricolazione, quando sono scritti in modo chiaro.</p>
+                        <p>
+                            {ocrActive
+                                ? 'Scansioni e foto: vengono lette automaticamente. Controlla con attenzione i valori proposti.'
+                                : 'Scansioni e foto: dopo il caricamento premi «Leggi la scansione». La lettura avviene sul tuo dispositivo e il documento non viene inviato a nessuno.'}
+                        </p>
+                    </div>
                     <form onSubmit={submit} className="flex flex-wrap items-end gap-4" noValidate>
                         <div>
                             <div className="flex flex-wrap items-center gap-3">

@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Imports\ImportException;
 use App\Services\Imports\Ocr\OcrEngine;
+use App\Services\Imports\Parsers\Auto1ContractParser;
 use App\Services\Imports\Parsers\GenericIdentifiersParser;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -367,5 +368,120 @@ class DocumentImportTest extends TestCase
         $this->upload($this->pdf($this->sampleLines()));
         $this->get($this->url('/importazioni'))->assertInertia(fn (AssertableInertia $p) => $p
             ->component('Gestionale/Imports/Index')->has('imports.data', 1)->where('imports.data.0.found', 5)->where('ocrActive', false));
+    }
+
+    /** Contratto AUTO1 sintetico: stessa struttura del documento reale, dati inventati. */
+    private function auto1Lines(): array
+    {
+        return [
+            'AUTO1 Car Trade S.r.l.', 'Via di Prova 1, 20100 Milano',
+            'Contratto di Vendita Auto Usate - senza garanzie - e Fattura Proforma / Conferma d ordine',
+            'A / To Data / Date 26.10.2026', 'RIVENDITORE DI PROVA', 'Numero d Ordine Order No.ITTPR00000001',
+            '001 Veicolo Car FE00001 M 1.133,00',
+            'Marca / Modello:', 'Brand / Model', 'Fiat / Panda 1.2 Easy',
+            'Telaio / Targa:', 'Vin / License Plate', self::VIN.' / ZZ123ZZ',
+            'Lettura contachilometri:', 'Odometer Reading', '122.781 km',
+            'Anno di prima immatricolazione (gg.mm.aaaa):', 'First Registration (dd.mm.yyyy)', '03.07.2007',
+            '002 * Servizi di gestione documentale Document Handling Fee FE00001 I 339,00',
+            '003 * Servizi di gestione auto Car Handling Fee FE00001 I 239,00',
+            '004 * Commissione per l asta Auction Fee FE00001 I 517,00',
+            'Totale € Total €', '2.228,00',
+        ];
+    }
+
+    public function test_auto1_contract_fills_every_vehicle_field_and_the_contract_summary(): void
+    {
+        $import = $this->upload($this->pdf($this->auto1Lines(), 'contratto.pdf'));
+
+        $this->assertSame('auto1', $import->parser);
+        $this->assertSame([], $import->warnings);
+        $this->assertSame([
+            'make' => 'Fiat', 'model' => 'Panda', 'version' => '1.2 Easy', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'mileage_km' => 122781,
+            'registration_year' => 2007, 'registration_month' => 7, 'purchase_date' => '2026-10-26', 'purchase_price_cents' => 113300, 'type' => 'car',
+        ], array_map(fn ($f) => $f['value'], $import->fields));
+        $this->assertSame('ITTPR00000001', $import->details['order_number']);
+        $this->assertSame(109500, $import->details['fees_cents']);
+        $this->assertSame(222800, $import->details['total_cents']);
+
+        $this->get($this->url("/importazioni/{$import->id}"))->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('import.details.supplier', 'AUTO1 Car Trade S.r.l.')
+            ->where('import.details.vehicle', '1.133,00')
+            ->where('import.details.fees.2.description', "Commissione per l'asta")
+            ->where('import.details.fees_addable', true)
+            ->where('import.can_read_in_browser', false));
+    }
+
+    public function test_auto1_contract_from_a_scan_tolerates_ocr_layout(): void
+    {
+        // Ordine e difetti tipici della lettura di una scansione: valori sulla riga dell'etichetta inglese, «AUTOI», importi a parte.
+        $text = implode("\n", ['AUTOI Car Trade S.r.l.', 'Contratto di Vendita Auto Usate - senza garanzie', 'A/To Data / Date 26.10.2026',
+            '001. Veicolo car FE00001 M 133,00', 'Marca / Modello: x $', 'Brand / Model Fiat / Panda 1.2 Easy', 'Vin/ License Plate ZFA31200000I23456 / ZZ123ZZ',
+            'rai 122.781 km', 'First Registration (dd.mm.yyyy) 03.07.2007', '002 * Servizi di gestione documentale pocument Handling Fee FE00001',
+            '002 * Servizi di gestione documentale Document Handling Fee FE00001 | 339,00', 'Totale € Total € 472,00']);
+        $parser = new Auto1ContractParser;
+        $this->assertTrue($parser->supports($text));
+        $r = $parser->parse($text);
+
+        $this->assertSame(['Fiat', 'Panda', '1.2 Easy', self::VIN, 'ZZ123ZZ', 122781, 2007, 13300],
+            [$r->fields['make'], $r->fields['model'], $r->fields['version'], $r->fields['vin'], $r->fields['plate'], $r->fields['mileage_km'], $r->fields['registration_year'], $r->fields['purchase_price_cents']]);
+        $this->assertSame([['description' => 'Servizi di gestione documentale', 'vat_key' => null, 'amount_cents' => 33900]], $r->details['fees']);
+        $this->assertSame([], $r->warnings);
+        $this->assertFalse($parser->supports(implode("\n", $this->sampleLines())));
+    }
+
+    public function test_auto1_fees_become_vehicle_costs_with_the_auto1_supplier_only_when_asked(): void
+    {
+        $import = $this->upload($this->pdf($this->auto1Lines(), 'contratto.pdf'));
+        $base = ['mode' => 'new', 'type' => 'car', 'make' => 'Fiat', 'model' => 'Panda', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'purchase_date' => '2026-10-26', 'purchase_price' => '1.133,00'];
+        $this->confirm($import, [...$base, 'add_fees' => true])->assertSessionHasNoErrors()->assertRedirect();
+
+        $costs = DB::table('cost_entries')->orderBy('id')->get();
+        $this->assertSame([33900, 23900, 51700], $costs->pluck('total_cents')->map(fn ($c) => (int) $c)->all());
+        $this->assertSame('AUTO1 – Commissione per l\'asta (ordine ITTPR00000001)', $costs[2]->description);
+        $this->assertSame(['no_vat'], $costs->pluck('vat_mode')->unique()->values()->all());
+        $this->assertSame('2026-10-26', (string) $costs[0]->incurred_on);
+        $supplier = DB::table('suppliers')->sole();
+        $this->assertSame('AUTO1 Car Trade S.r.l.', $supplier->company_name);
+        $this->assertSame('IT04927460230', $supplier->vat_number);
+        $this->assertSame([$supplier->id], $costs->pluck('supplier_id')->unique()->values()->all());
+
+        // Secondo contratto: stesso fornitore, nessuna commissione se non richiesta.
+        $other = $this->upload($this->pdf(str_replace([self::VIN, 'ZZ123ZZ'], ['WVWZZZ1KZAW000001', 'ZZ124ZZ'], $this->auto1Lines()), 'contratto2.pdf'));
+        $this->confirm($other, [...$base, 'vin' => 'WVWZZZ1KZAW000001', 'plate' => 'ZZ124ZZ'])->assertRedirect();
+        $this->assertSame(3, DB::table('cost_entries')->count());
+        $this->assertSame(1, DB::table('suppliers')->count());
+    }
+
+    public function test_operator_sees_the_contract_summary_without_amounts_and_adds_no_fees(): void
+    {
+        $import = $this->upload($this->pdf($this->auto1Lines(), 'contratto.pdf'));
+        $this->loginTenantUser($this->makeUser($this->alfa, UserRole::Operator, 'op2@alfa.test'));
+
+        $this->get($this->url("/importazioni/{$import->id}"))->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('import.details.order_number', 'ITTPR00000001')
+            ->where('import.details.vehicle', null)->where('import.details.fees', [])->where('import.details.fees_addable', false));
+        $this->confirm($import, ['mode' => 'new', 'type' => 'car', 'make' => 'Fiat', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'add_fees' => true])->assertRedirect();
+        $this->assertSame(0, DB::table('cost_entries')->count());
+    }
+
+    public function test_a_scan_can_be_read_in_the_browser_and_only_the_text_reaches_the_server(): void
+    {
+        $import = $this->upload($this->png());
+        $this->assertSame('failed', $import->status->value);
+        $this->assertStringContainsString('Leggi la scansione', $import->error);
+        $this->get($this->url("/importazioni/{$import->id}"))->assertInertia(fn (AssertableInertia $p) => $p->where('import.can_read_in_browser', true));
+
+        $this->post($this->url("/importazioni/{$import->id}/testo-scansione"), ['text' => 'poco'])->assertSessionHas('error');
+        $this->post($this->url("/importazioni/{$import->id}/testo-scansione"), ['text' => implode("\n", $this->auto1Lines())])->assertSessionHas('status');
+
+        $fresh = $import->fresh();
+        $this->assertSame('needs_review', $fresh->status->value);
+        $this->assertSame('ocr_browser', $fresh->text_source);
+        $this->assertSame('auto1', $fresh->parser);
+        $this->assertSame('ZZ123ZZ', $fresh->fields['plate']['value']);
+        $this->assertNull($fresh->error);
+
+        $this->confirm($fresh, ['mode' => 'new', 'type' => 'car', 'make' => 'Fiat', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ'])->assertRedirect();
+        $this->post($this->url("/importazioni/{$import->id}/testo-scansione"), ['text' => implode("\n", $this->auto1Lines())])->assertSessionHas('error');
     }
 }
