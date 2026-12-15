@@ -386,4 +386,24 @@ class FailingTestHandler implements OutboxHandler
     {
         throw new RuntimeException('Canale non raggiungibile');
     }
+
+    public function test_nuova_pratica_crea_cliente_e_veicolo_al_volo_dal_pannello(): void
+    {
+        $this->get($this->url('/pratiche/nuova'))->assertInertia(fn (AssertableInertia $p) => $p->component('Gestionale/Sales/Form')->has('catalog'));
+
+        $c = $this->postJson($this->url('/clienti'), $this->customerData('Mario', 'Rossi'))
+            ->assertCreated()->assertJsonPath('label', 'Rossi Mario');
+        $this->assertDatabaseHas('customers', ['id' => (int) $c->json('value'), 'last_name' => 'Rossi']);
+
+        // Scheda minima: basta la marca, nasce in bozza.
+        $v = $this->postJson($this->url('/veicoli'), ['type' => 'car', 'make' => 'Fiat', 'model' => 'Panda', 'plate' => 'ab123cd'])
+            ->assertCreated()->assertJsonPath('label', 'Fiat Panda · AB123CD');
+        $this->assertDatabaseHas('stock_entries', ['id' => (int) $v->json('value'), 'editorial_status' => 'draft']);
+
+        // Errori di validazione e doppioni tornano come JSON 422, leggibili dal pannello.
+        $this->postJson($this->url('/clienti'), ['kind' => 'private'])->assertStatus(422)->assertJsonValidationErrors(['first_name', 'last_name', 'address.street']);
+        $this->postJson($this->url('/veicoli'), ['type' => 'car', 'make' => 'Fiat', 'plate' => 'AB123CD'])->assertStatus(422)->assertJsonValidationErrors(['duplicates']);
+
+        $this->draft((int) $v->json('value'), (int) $c->json('value'));
+    }
 }

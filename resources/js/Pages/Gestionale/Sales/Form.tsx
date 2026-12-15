@@ -1,5 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { QuickCustomerPanel, QuickVehiclePanel, type Catalog, type CreatedOption } from '../../../Components/QuickCreate';
+import SearchPicker from '../../../Components/SearchPicker';
 import { Button, Card, Field, Textarea } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
@@ -10,45 +12,18 @@ type Props = {
     preset: { stock_entry_id: string; customer_id: string };
     vehicles: Array<Option & { base_price: string | null }>;
     customers: Option[];
+    /** Marche e modelli per creare un veicolo al volo; null senza il permesso veicoli. */
+    catalog: Catalog | null;
 };
 
-/** Select con filtro testuale: utile con molti clienti o veicoli. */
-function SearchSelect({ id, label, value, options, onChange, error, placeholder }: { id: string; label: string; value: string; options: Option[]; onChange: (v: string) => void; error?: string; placeholder: string }) {
-    const [filter, setFilter] = useState('');
-    const shown = useMemo(() => {
-        const f = filter.trim().toLowerCase();
-        const list = f ? options.filter((o) => o.label.toLowerCase().includes(f)) : options;
-        // L'opzione scelta resta sempre visibile.
-        return value && !list.some((o) => o.value === value) ? [...options.filter((o) => o.value === value), ...list] : list;
-    }, [filter, options, value]);
-    return (
-        <div>
-            <label htmlFor={id} className="block text-sm font-medium">
-                {label}
-            </label>
-            <input
-                type="search"
-                aria-label={`Filtra ${label.toLowerCase()}`}
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder={placeholder}
-                className="mt-1 w-full rounded-t-md border border-b-0 border-neutral-300 px-3 py-1.5 text-sm"
-            />
-            <select id={id} value={value} onChange={(e) => onChange(e.target.value)} size={Math.min(6, Math.max(3, shown.length + 1))} className="block w-full rounded-b-md border border-neutral-300 bg-white px-2 py-1 text-sm">
-                <option value="">— Scegli —</option>
-                {shown.map((o) => (
-                    <option key={o.value} value={o.value}>
-                        {o.label}
-                    </option>
-                ))}
-            </select>
-            {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
-        </div>
-    );
-}
-
-export default function Form({ sale, preset, vehicles, customers }: Props) {
-    const { gestionalePath } = usePage<SharedProps>().props;
+export default function Form({ sale, preset, vehicles: initialVehicles, customers: initialCustomers, catalog }: Props) {
+    const { gestionalePath, auth } = usePage<SharedProps>().props;
+    const can = auth?.can ?? [];
+    // Le voci create al volo si aggiungono agli elenchi senza ricaricare la pagina.
+    const [vehicles, setVehicles] = useState(initialVehicles);
+    const [customers, setCustomers] = useState(initialCustomers);
+    const [newCustomer, setNewCustomer] = useState<string | null>(null);
+    const [newVehicle, setNewVehicle] = useState<string | null>(null);
     const base = `${gestionalePath}/pratiche`;
     const form = useForm({
         stock_entry_id: sale?.stock_entry_id ?? preset.stock_entry_id,
@@ -61,6 +36,18 @@ export default function Form({ sale, preset, vehicles, customers }: Props) {
     const d = form.data;
     const e = form.errors as Record<string, string | undefined>;
     const chosen = vehicles.find((v) => v.value === d.stock_entry_id);
+
+    function customerCreated(o: CreatedOption) {
+        setCustomers((list) => [o, ...list.filter((c) => c.value !== o.value)]);
+        form.setData('customer_id', o.value);
+        setNewCustomer(null);
+    }
+
+    function vehicleCreated(o: CreatedOption) {
+        setVehicles((list) => [{ value: o.value, label: o.label, base_price: o.base_price ?? null }, ...list.filter((v) => v.value !== o.value)]);
+        form.setData('stock_entry_id', o.value);
+        setNewVehicle(null);
+    }
 
     function submit(ev: FormEvent) {
         ev.preventDefault();
@@ -78,16 +65,36 @@ export default function Form({ sale, preset, vehicles, customers }: Props) {
                     La pratica nasce in bozza: puoi completarla e caricare gli allegati con calma. Il veicolo risulta venduto solo quando confermi la pratica.
                 </p>
                 <Card title="Veicolo e cliente">
+                    <p className="mb-4 text-sm text-neutral-600">Scrivi le prime lettere e scegli dall'elenco. Se manca, crealo al volo senza lasciare la pratica.</p>
                     <div className="grid gap-5 sm:grid-cols-2">
-                        <SearchSelect id="vehicle" label="Veicolo" value={d.stock_entry_id} options={vehicles} onChange={(v) => form.setData('stock_entry_id', v)} error={e.stock_entry_id} placeholder="Filtra per titolo o targa" />
-                        <div>
-                            <SearchSelect id="customer" label="Cliente" value={d.customer_id} options={customers} onChange={(v) => form.setData('customer_id', v)} error={e.customer_id} placeholder="Filtra per nome o P.IVA" />
-                            <Link href={`${gestionalePath}/clienti/nuovo`} className="mt-1 inline-block text-xs text-brand-800 hover:underline">
-                                Cliente non presente? Registralo
-                            </Link>
-                        </div>
+                        <SearchPicker
+                            id="vehicle"
+                            label="Veicolo"
+                            value={d.stock_entry_id}
+                            options={vehicles}
+                            onChange={(v) => form.setData('stock_entry_id', v)}
+                            error={e.stock_entry_id}
+                            placeholder="+ Aggiungi veicolo… (marca, modello o targa)"
+                            createLabel={can.includes('vehicles.manage') ? 'Crea nuovo veicolo' : undefined}
+                            onCreate={can.includes('vehicles.manage') ? setNewVehicle : undefined}
+                        />
+                        <SearchPicker
+                            id="customer"
+                            label="Cliente"
+                            value={d.customer_id}
+                            options={customers}
+                            onChange={(v) => form.setData('customer_id', v)}
+                            error={e.customer_id}
+                            placeholder="+ Aggiungi cliente… (nome, cognome o P.IVA)"
+                            createLabel={can.includes('customers.manage') ? 'Crea nuovo cliente' : undefined}
+                            onCreate={can.includes('customers.manage') ? setNewCustomer : undefined}
+                        />
                     </div>
                 </Card>
+                {newCustomer !== null && (
+                    <QuickCustomerPanel initialText={newCustomer} url={`${gestionalePath}/clienti`} customersUrl={`${gestionalePath}/clienti`} onClose={() => setNewCustomer(null)} onCreated={customerCreated} />
+                )}
+                {newVehicle !== null && <QuickVehiclePanel initialText={newVehicle} url={`${gestionalePath}/veicoli`} catalog={catalog} onClose={() => setNewVehicle(null)} onCreated={vehicleCreated} />}
                 <Card title="Data e prezzo">
                     <div className="grid gap-4 sm:grid-cols-3">
                         <Field label="Data di vendita" type="date" value={d.sale_date} onChange={(x) => form.setData('sale_date', x.target.value)} error={e.sale_date} />

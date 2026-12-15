@@ -13,6 +13,7 @@ use App\Services\Customers\CustomerService;
 use App\Support\Presenters\SalePresenter;
 use App\Support\Validation\ItalianIds;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -66,10 +67,15 @@ class CustomerController extends Controller
         return Inertia::render('Gestionale/Customers/Form', ['customer' => null]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $data = $this->validated($request);
         $customer = $this->customers->save(null, $data, $request->user());
+
+        // Creazione al volo dal pannello laterale (es. nuova pratica): risponde con l'opzione da selezionare.
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return response()->json(['value' => (string) $customer->id, 'label' => $customer->optionLabel()], 201);
+        }
 
         return redirect()->route('gestionale.customers.show', $customer)->with('status', 'Cliente registrato.');
     }

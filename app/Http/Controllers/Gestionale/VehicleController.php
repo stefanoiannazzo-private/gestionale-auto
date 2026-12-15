@@ -31,6 +31,7 @@ use App\Support\Presenters\PublicationPresenter;
 use App\Support\Presenters\SalePresenter;
 use App\Support\Presenters\SiteVehiclePresenter;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -107,11 +108,18 @@ class VehicleController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $user = $request->user();
         $data = $this->validated($request, null);
         $result = $this->vehicles->save(null, $data, $user, $this->canEconomics($user));
+
+        // Creazione al volo dal pannello laterale (es. nuova pratica): scheda minima in bozza.
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            $entry = $result['entry']->load(['vehicle.make', 'vehicle.model']);
+
+            return response()->json(['value' => (string) $entry->id, 'label' => $entry->optionLabel(), 'base_price' => Money::format($entry->base_price_cents)], 201);
+        }
 
         return redirect()->route('gestionale.vehicles.show', $result['entry'])
             ->with('status', 'Veicolo registrato in bozza. Completa i dati e le foto, poi segnalo come pronto.');

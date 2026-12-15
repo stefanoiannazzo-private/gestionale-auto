@@ -11,6 +11,7 @@ export default function DuplicatesWarning({
     onConfirm,
     title = 'Possibili anagrafiche già presenti',
     confirmLabel = 'È un soggetto diverso: registra comunque',
+    newTab = false,
 }: {
     raw?: string;
     baseUrl: string;
@@ -18,6 +19,8 @@ export default function DuplicatesWarning({
     onConfirm: (v: boolean) => void;
     title?: string;
     confirmLabel?: string;
+    /** Apre le schede in una nuova scheda del browser (es. dentro un pannello, per non perdere i dati scritti). */
+    newTab?: boolean;
 }) {
     if (!raw) return null;
     let list: Duplicate[] = [];
@@ -33,9 +36,15 @@ export default function DuplicatesWarning({
             <ul className="mt-2 list-inside list-disc">
                 {list.map((d) => (
                     <li key={d.id}>
-                        <Link href={`${baseUrl}/${d.id}`} className="font-medium underline">
-                            {d.name}
-                        </Link>{' '}
+                        {newTab ? (
+                            <a href={`${baseUrl}/${d.id}`} target="_blank" rel="noopener" className="font-medium underline">
+                                {d.name}
+                            </a>
+                        ) : (
+                            <Link href={`${baseUrl}/${d.id}`} className="font-medium underline">
+                                {d.name}
+                            </Link>
+                        )}{' '}
                         · {d.reason}
                         {d.archived && ' · archiviato'}
                     </li>

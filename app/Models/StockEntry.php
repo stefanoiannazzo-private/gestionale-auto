@@ -98,6 +98,12 @@ class StockEntry extends Model
         return $this->title ?: ($this->vehicle?->name() ?: 'Veicolo senza titolo');
     }
 
+    /** Etichetta usata nelle ricerche a tendina (es. nuova pratica di vendita). */
+    public function optionLabel(): string
+    {
+        return $this->displayTitle().($this->vehicle?->plate ? ' · '.$this->vehicle->plate : '');
+    }
+
     public function isOpen(): bool
     {
         return $this->commercial_status !== CommercialStatus::Sold;
