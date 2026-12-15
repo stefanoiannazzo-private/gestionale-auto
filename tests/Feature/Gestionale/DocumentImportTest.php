@@ -395,10 +395,15 @@ class DocumentImportTest extends TestCase
 
         $this->assertSame('auto1', $import->parser);
         $this->assertSame([], $import->warnings);
-        $this->assertSame([
+        // MySQL riordina le chiavi delle colonne JSON: si confrontano ordinate.
+        $expected = [
             'make' => 'Fiat', 'model' => 'Panda', 'version' => '1.2 Easy', 'vin' => self::VIN, 'plate' => 'ZZ123ZZ', 'mileage_km' => 122781,
             'registration_year' => 2007, 'registration_month' => 7, 'purchase_date' => '2026-10-26', 'purchase_price_cents' => 113300, 'type' => 'car',
-        ], array_map(fn ($f) => $f['value'], $import->fields));
+        ];
+        $found = array_map(fn ($f) => $f['value'], $import->fields);
+        ksort($expected);
+        ksort($found);
+        $this->assertSame($expected, $found);
         $this->assertSame('ITTPR00000001', $import->details['order_number']);
         $this->assertSame(109500, $import->details['fees_cents']);
         $this->assertSame(222800, $import->details['total_cents']);
