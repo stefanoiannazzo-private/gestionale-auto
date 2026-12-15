@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
-import { CostCell, ReleaseDate, WorkLink, WorkStatus, type WorkRow } from '../../../Components/costs';
+import { CostCell, DeleteWork, ReleaseDate, WorkLink, WorkStatus, workToDelete, type WorkRow } from '../../../Components/costs';
 import { Button, Card, EmptyState, cx, formatDate, formatDateTime } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
@@ -109,9 +109,12 @@ export default function Show({ supplier, works, worksAvailable, canCosts, produc
                                             <ReleaseDate w={w} />
                                         </p>
                                     </div>
-                                    <div className="flex flex-col items-start gap-1 text-sm sm:items-end">
-                                        <WorkStatus w={w} />
-                                        <CostCell cost={w.cost} />
+                                    <div className="flex items-start gap-2">
+                                        <div className="flex flex-col items-start gap-1 text-sm sm:items-end">
+                                            <WorkStatus w={w} />
+                                            <CostCell cost={w.cost} />
+                                        </div>
+                                        {canCosts && <DeleteWork work={workToDelete(w, supplier.company_name)} base={gestionalePath} />}
                                     </div>
                                 </div>
                             </li>

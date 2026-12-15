@@ -11,6 +11,7 @@ use App\Models\StockEntry;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Services\Audit\AuditLogger;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -72,6 +73,30 @@ class CostService
             ]));
 
             return $work;
+        });
+    }
+
+    /**
+     * Cancella definitivamente una lavorazione, in qualunque stato, con la sua voce di costo:
+     * i totali del riepilogo si ricalcolano da soli. Nel registro resta una traccia leggibile.
+     */
+    public function deleteWorkOrder(StockEntry $entry, WorkOrder $work): void
+    {
+        DB::transaction(function () use ($entry, $work) {
+            $work = WorkOrder::query()->with(['cost', 'supplier'])->whereKey($work->id)->lockForUpdate()->firstOrFail();
+            $cost = $work->cost;
+
+            // Ordine imposto dalle chiavi esterne: prima la voce di costo, poi la lavorazione.
+            $cost?->delete();
+            $work->delete();
+
+            $this->audit->log('work_order.deleted', $entry, array_filter([
+                'work_order_id' => $work->id,
+                'descrizione' => $work->description,
+                'fornitore' => $work->supplier?->company_name,
+                'stato' => $work->status->label(),
+                'prezzo' => $cost ? Money::format($cost->total_cents) : null,
+            ]), $entry->tenant_id);
         });
     }
 

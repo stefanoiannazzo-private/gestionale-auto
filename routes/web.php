@@ -186,6 +186,7 @@ Route::middleware(['tenant.host', 'noindex'])
                         Route::post('{stockEntry}/lavorazioni', [Gestionale\WorkOrderController::class, 'store'])->name('works.store');
                         Route::get('{stockEntry}/lavorazioni/{workOrder}/modifica', [Gestionale\WorkOrderController::class, 'edit'])->whereNumber('workOrder')->name('works.edit');
                         Route::put('{stockEntry}/lavorazioni/{workOrder}', [Gestionale\WorkOrderController::class, 'update'])->whereNumber('workOrder')->name('works.update');
+                        Route::delete('{stockEntry}/lavorazioni/{workOrder}', [Gestionale\WorkOrderController::class, 'destroy'])->whereNumber('workOrder')->name('works.destroy');
                         Route::get('{stockEntry}/spese/nuova', [Gestionale\CostController::class, 'create'])->name('costs.create');
                         Route::post('{stockEntry}/spese', [Gestionale\CostController::class, 'store'])->name('costs.store');
                         Route::get('{stockEntry}/spese/{cost}/modifica', [Gestionale\CostController::class, 'edit'])->whereNumber('cost')->name('costs.edit');

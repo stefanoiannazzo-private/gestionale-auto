@@ -1,4 +1,6 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import { useCallback, useState } from 'react';
+import ConfirmDialog, { TrashIcon } from './ConfirmDialog';
 import { StatusBadge, cx, formatDate } from './ui';
 
 export type CostAmounts = { kind: string; kind_label: string; vat_mode: string; vat_mode_label: string; vat_rate: string | null; net: string; vat: string; total: string };
@@ -102,3 +104,73 @@ export function WorkLink({ w, base, children }: { w: WorkRow; base: string; chil
         </Link>
     );
 }
+
+/** Dati minimi per chiedere conferma della cancellazione di una lavorazione. */
+export type WorkToDelete = { id: number; stock_entry_id: number; description: string; supplierName?: string | null; vehicleLabel?: string | null; total?: string | null };
+
+/**
+ * Cancellazione definitiva di una lavorazione, in qualunque stato, con finestra di conferma
+ * (il fuoco parte da «Annulla»). `variant="icon"` è il cestino delle righe, `"button"` il tasto del modulo.
+ */
+export function DeleteWork({ work, base, variant = 'icon' }: { work: WorkToDelete; base: string; variant?: 'icon' | 'button' }) {
+    const [open, setOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const close = useCallback(() => setOpen(false), []);
+
+    function destroy() {
+        router.delete(`${base}/veicoli/${work.stock_entry_id}/lavorazioni/${work.id}`, {
+            preserveScroll: true,
+            onStart: () => setDeleting(true),
+            onFinish: () => {
+                setDeleting(false);
+                setOpen(false);
+            },
+        });
+    }
+
+    return (
+        <>
+            {variant === 'icon' ? (
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    title="Cancella la lavorazione"
+                    aria-label={`Cancella la lavorazione «${work.description}»`}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-neutral-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-red-700"
+                >
+                    <TrashIcon className="h-5 w-5" />
+                </button>
+            ) : (
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    className="inline-flex items-center gap-2 rounded-md border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-700"
+                >
+                    <TrashIcon className="h-4 w-4" />
+                    Cancella lavorazione
+                </button>
+            )}
+            <ConfirmDialog open={open} title="Cancellare la lavorazione?" confirmLabel="Cancella" processing={deleting} onConfirm={destroy} onClose={close}>
+                <p>
+                    <strong>{work.description}</strong>
+                    {work.supplierName ? ` · ${work.supplierName}` : ''}
+                    {work.vehicleLabel ? ` · ${work.vehicleLabel}` : ''}
+                </p>
+                <p>
+                    La lavorazione sparisce dalla scheda del veicolo, dall'elenco Lavorazioni e dallo storico del fornitore
+                    {work.total ? `; il suo costo (${work.total}) esce dai totali del riepilogo economico` : ''}.
+                </p>
+                <p className="font-medium text-red-800">L'operazione non si può annullare. Nel registro attività resterà traccia della cancellazione.</p>
+            </ConfirmDialog>
+        </>
+    );
+}
+
+export const workToDelete = (w: WorkRow, supplierName?: string | null): WorkToDelete => ({
+    id: w.id,
+    stock_entry_id: w.stock_entry_id,
+    description: w.description,
+    supplierName: supplierName ?? w.supplier?.name ?? null,
+    vehicleLabel: w.vehicle ? `${w.vehicle.title}${w.vehicle.plate ? ` · ${w.vehicle.plate}` : ''}` : null,
+    total: w.cost?.total ?? null,
+});

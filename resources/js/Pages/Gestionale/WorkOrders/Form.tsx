@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { VatPreview } from '../../../Components/costs';
+import { DeleteWork, VatPreview } from '../../../Components/costs';
 import { Button, Card, Checkbox, Field, Select, Textarea, cx } from '../../../Components/ui';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
 import type { SharedProps } from '../../../types';
@@ -150,6 +150,11 @@ export default function Form({ vehicle, work, suppliers, statusOptions, vatRates
                     <Link href={`${base}#costi`} className="text-sm text-neutral-600 hover:underline">
                         Annulla
                     </Link>
+                    {work && (
+                        <span className="ml-auto">
+                            <DeleteWork work={{ id: work.id, stock_entry_id: vehicle.id, description: work.description, vehicleLabel: vehicle.title }} base={gestionalePath} variant="button" />
+                        </span>
+                    )}
                 </div>
             </form>
         </GestionaleLayout>

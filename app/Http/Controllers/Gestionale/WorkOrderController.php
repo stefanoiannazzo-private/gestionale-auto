@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Lavorazioni (permesso costs.manage): elenco generale con ritardi, inserimento e modifica. */
+/** Lavorazioni (permesso costs.manage): elenco generale con ritardi, inserimento, modifica e cancellazione. */
 class WorkOrderController extends Controller
 {
     public function __construct(private readonly CostService $costs, private readonly TenantContext $context) {}
@@ -81,6 +81,20 @@ class WorkOrderController extends Controller
         $this->costs->saveWorkOrder($stockEntry, $workOrder, $this->validated($request, $workOrder), $request->user());
 
         return redirect()->to(route('gestionale.vehicles.show', $stockEntry).'#costi')->with('status', 'Lavorazione aggiornata.');
+    }
+
+    /** Cancellazione definitiva, in qualunque stato; si torna alla pagina da cui è partita. */
+    public function destroy(Request $request, StockEntry $stockEntry, WorkOrder $workOrder): RedirectResponse
+    {
+        abort_unless($workOrder->stock_entry_id === $stockEntry->id, 404);
+        $this->costs->deleteWorkOrder($stockEntry, $workOrder);
+
+        // Dalla pagina di modifica (che non esiste più) si torna alla scheda del veicolo.
+        $vehicle = route('gestionale.vehicles.show', $stockEntry).'#costi';
+        $previous = (string) $request->headers->get('referer', '');
+        $fromForm = $previous === '' || str_contains(parse_url($previous, PHP_URL_PATH) ?? '', '/lavorazioni/'.$workOrder->id.'/');
+
+        return ($fromForm ? redirect()->to($vehicle) : back())->with('status', 'Lavorazione cancellata.');
     }
 
     private function form(StockEntry $entry, ?WorkOrder $work): Response

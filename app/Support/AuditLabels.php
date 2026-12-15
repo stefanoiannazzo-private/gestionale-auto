@@ -71,6 +71,7 @@ final class AuditLabels
         'document.deleted' => 'Documento eliminato',
         'work_order.created' => 'Lavorazione registrata',
         'work_order.updated' => 'Lavorazione modificata',
+        'work_order.deleted' => 'Lavorazione cancellata',
         'cost.created' => 'Spesa registrata',
         'cost.updated' => 'Spesa modificata',
         'cost.deleted' => 'Spesa eliminata',

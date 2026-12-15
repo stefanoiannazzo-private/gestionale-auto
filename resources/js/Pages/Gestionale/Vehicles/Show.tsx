@@ -2,7 +2,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { ChannelCard, type ChannelRow } from '../../../Components/channels';
 import { SaleHistory, type SaleHistoryRow } from '../../../Components/sales';
-import { CostCell, ReleaseDate, WorkLink, WorkStatus, type CostAmounts, type WorkRow } from '../../../Components/costs';
+import { CostCell, DeleteWork, ReleaseDate, WorkLink, WorkStatus, workToDelete, type CostAmounts, type WorkRow } from '../../../Components/costs';
 import { Button, Card, EmptyState, Field, StatusBadge, cx, formatDate, formatDateTime, formatNumber } from '../../../Components/ui';
 import { Lightbox, SendIcon, ShareDialog, preparePhoto } from '../../../Components/vehicleMedia';
 import GestionaleLayout from '../../../Layouts/GestionaleLayout';
@@ -581,9 +581,12 @@ function CostsTab({ base, gestionalePath, canCosts, works, costs, summary }: Pro
                                                         <ReleaseDate w={w} />
                                                     </p>
                                                 </div>
-                                                <div className={cx('flex flex-col items-start gap-1 text-sm sm:items-end', w.status === 'cancelled' && 'opacity-60')}>
-                                                    <WorkStatus w={w} />
-                                                    <CostCell cost={w.cost} />
+                                                <div className="flex items-start gap-2">
+                                                    <div className={cx('flex flex-col items-start gap-1 text-sm sm:items-end', w.status === 'cancelled' && 'opacity-60')}>
+                                                        <WorkStatus w={w} />
+                                                        <CostCell cost={w.cost} />
+                                                    </div>
+                                                    <DeleteWork work={workToDelete(w)} base={gestionalePath} />
                                                 </div>
                                             </div>
                                         </li>
