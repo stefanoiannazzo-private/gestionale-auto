@@ -39,6 +39,13 @@ const NAV: Array<{ title?: string; items: NavItem[] }> = [
                 permission: 'customers.manage',
             },
             {
+                label: 'Agenda',
+                href: '/agenda',
+                icon: 'calendar',
+                short: 'Agenda',
+                permission: 'customers.manage',
+            },
+            {
                 label: 'Richieste dal sito',
                 href: '/richieste',
                 icon: 'inbox',

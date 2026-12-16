@@ -150,3 +150,10 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 - [x] Conferma: righe con targa → spese «Ricambi» sul veicolo (anche assegnazione manuale), fornitore trovato per P. IVA o creato, avviso di fattura già confermata.
 - [x] Lista prodotti per fornitore (D-049), popolata dalle fatture o a mano. Test in `tests/Feature/Gestionale/SupplierInvoiceImportTest.php`.
 - [ ] Altri fornitori: un parser in `app/Services/Imports/Parsers/Invoices/` e una voce in `config/imports.php`, con una fattura di esempio.
+
+## Agenda appuntamenti (17/12/2026)
+- [x] Disponibilità: fasce settimanali, giorni di chiusura, durata, preavviso, giorni prenotabili, interruttore per sospendere (D-050).
+- [x] Sito: «Contattaci» con le schede «Richiedi informazioni» e «Fissa un appuntamento» (giorno › orario › dati › conferma), funziona anche senza JavaScript.
+- [x] Gestionale › Agenda: da confermare, in programma, archivio, nuovo appuntamento a mano, conferma/rifiuto/annullamento con email al cliente (conferma con .ics), reinvio dopo un errore; voce in bacheca.
+- [x] Test in `tests/Feature/Site/AgendaTest.php`.
+- [ ] Invio email reale: richiede `MAIL_PASSWORD` della casella noreply su Aruba.

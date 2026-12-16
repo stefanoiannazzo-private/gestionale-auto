@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\StockEntry;
 use App\Models\StockPhoto;
 use App\Models\TenantSetting;
+use App\Services\Agenda\AgendaService;
 use App\Services\Site\SiteCatalog;
 use App\Services\Site\SiteProfile;
 use App\Services\Vehicles\PhotoService;
@@ -93,7 +94,10 @@ class SiteController extends Controller
             'site' => $site,
             'v' => $data,
             'submissionKey' => (string) Str::uuid(),
+            'appointmentKey' => (string) Str::uuid(),
             'startedAt' => encrypt(now()->timestamp),
+            'booking' => app(AgendaService::class)->bookingOpen(),
+            'slots' => app(AgendaService::class)->freeSlots(),
             'meta' => [
                 'title' => $data['title'].' — '.$data['price'],
                 'description' => Str::limit(implode('. ', array_filter([implode(' · ', array_filter([$data['year'], $data['mileage'], $data['fuel'], $data['gearbox']])), trim(strip_tags((string) $data['description']))])), 155),

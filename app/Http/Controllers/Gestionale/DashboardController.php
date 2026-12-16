@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Gestionale;
 
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\DocumentImport;
 use App\Models\Inquiry;
 use App\Models\Publication;
@@ -36,6 +37,7 @@ class DashboardController extends Controller
             'oldest' => $can(Permission::VehiclesManage) ? $this->oldest() : null,
             'overdue' => $can(Permission::CostsManage) ? $this->overdue() : null,
             'inquiries' => $can(Permission::CustomersManage) ? $this->inquiries() : null,
+            'appointmentsToConfirm' => $can(Permission::CustomersManage) ? Appointment::query()->where('status', 'requested')->count() : null,
             'publicationIssues' => $can(Permission::PublicationsManage) ? $this->publicationIssues($channels) : null,
             'imports' => $can(Permission::ImportsManage)
                 ? DocumentImport::query()->whereIn('status', ['needs_review', 'failed'])->count()

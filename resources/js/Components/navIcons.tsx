@@ -25,6 +25,14 @@ const PATHS: Record<string, ReactNode> = {
             <path d="M18.5 14.2A6.5 6.5 0 0 1 21.5 20" />
         </>
     ),
+    calendar: (
+        <>
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
+            <path d="M3.5 10h17" />
+            <path d="M8 3v4M16 3v4" />
+            <path d="M8 14h2M14 14h2M8 17h2" />
+        </>
+    ),
     inbox: (
         <>
             <path d="M3 13h5l1.5 3h5L16 13h5" />

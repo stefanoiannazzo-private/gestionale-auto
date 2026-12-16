@@ -20,7 +20,8 @@ Si entra da `https://<dominio del rivenditore>/gestionale`.
 3. **Costi:** in «Costi e lavori» registra lavorazioni presso i fornitori (con data di rilascio prevista: se scade diventa «in ritardo») e spese di voltura, trasporto e altro, con o senza IVA. Le stime restano separate dai consuntivi.
 4. **Pubblicazione:** nella sezione Canali scegli il canale e il prezzo (quello base o uno specifico). Il sito mostra i veicoli dal più recente; cambiare il prezzo non riporta un annuncio in cima.
 5. **Richieste dal sito:** arrivano in «Richieste dal sito» e per email. Segnale come gestite quando hai ricontattato il cliente.
-6. **Vendita:** Pratiche di vendita › Nuova, allega contratto e documenti, poi «Conferma». Il veicolo diventa venduto e viene ritirato in automatico dal sito e dai portali; la scheda sul sito risponde «non più disponibile». Rettifiche e annullamenti richiedono un motivo e il permesso apposito.
+6. **Agenda:** in Agenda › Disponibilità imposti i giorni e gli orari in cui ricevi i clienti e i giorni di chiusura. Dal sito il cliente sceglie un orario libero dalla scheda del veicolo: la richiesta arriva in Agenda › Da confermare (e per email) con il veicolo collegato. Con «Conferma» il cliente riceve l'email di conferma; con «Rifiuta» riceve un'email con il tuo messaggio e l'orario torna libero. Gli appuntamenti presi al telefono si aggiungono con «Nuovo appuntamento».
+7. **Vendita:** Pratiche di vendita › Nuova, allega contratto e documenti, poi «Conferma». Il veicolo diventa venduto e viene ritirato in automatico dal sito e dai portali; la scheda sul sito risponde «non più disponibile». Rettifiche e annullamenti richiedono un motivo e il permesso apposito.
 
 ## Domande frequenti
 - **Un annuncio è in errore:** la sezione Pubblicazioni mostra il motivo; il sistema ritenta da solo, poi serve «Riprova».

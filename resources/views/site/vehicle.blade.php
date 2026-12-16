@@ -85,7 +85,10 @@
                         @endforeach
                     </ul>
                     <div class="mt-5 space-y-2">
-                        <a href="#richiesta" class="block rounded-lg bg-brand-700 px-4 py-3 text-center font-bold text-white hover:bg-brand-800">Richiedi informazioni</a>
+                        <a href="#contattaci" data-contact-tab="info" class="block rounded-lg bg-brand-700 px-4 py-3 text-center font-bold text-white hover:bg-brand-800">Contattaci</a>
+                        @if ($booking)
+                            <a href="#appuntamento" data-contact-tab="appointment" class="block rounded-lg border-2 border-brand-700 px-4 py-3 text-center font-bold text-brand-700 hover:bg-brand-50">Fissa un appuntamento</a>
+                        @endif
                         @if ($site['phone'])
                             <a href="{{ $site['phone_href'] }}" class="block rounded-lg border border-neutral-300 px-4 py-3 text-center font-semibold hover:bg-neutral-50">Chiama {{ $site['phone'] }}</a>
                         @endif
@@ -97,12 +100,27 @@
             </aside>
         </div>
 
-        <section id="richiesta" class="mt-12 max-w-3xl rounded-xl border border-neutral-200 bg-neutral-50 p-5 sm:p-8" aria-labelledby="req">
-            <h2 id="req" class="text-xl font-extrabold">Richiedi informazioni su questo veicolo</h2>
+        <section id="contattaci" class="mt-12 max-w-3xl scroll-mt-24 rounded-xl border border-neutral-200 bg-neutral-50 p-5 sm:p-8" aria-labelledby="req" data-contact
+            data-active="{{ $booking && (session('appointment_sent') || $errors->getBag('appointment')->any()) ? 'appointment' : 'info' }}">
+            <h2 id="req" class="text-xl font-extrabold">Contattaci per questo veicolo</h2>
             <p class="mt-1 text-sm text-neutral-600">{{ $v['title'] }} · {{ $v['price'] }}</p>
-            <div class="mt-5">
+            @if ($booking)
+                <div class="mt-5 hidden gap-1 rounded-lg bg-white p-1 ring-1 ring-neutral-200 sm:inline-flex" role="tablist" aria-label="Come vuoi contattarci" data-contact-tabs>
+                    <button type="button" role="tab" data-tab="info" aria-controls="richiesta" class="flex-1 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold text-neutral-700 aria-selected:bg-brand-700 aria-selected:text-white">Richiedi informazioni</button>
+                    <button type="button" role="tab" data-tab="appointment" aria-controls="appuntamento" class="flex-1 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold text-neutral-700 aria-selected:bg-brand-700 aria-selected:text-white">Fissa un appuntamento</button>
+                </div>
+            @endif
+            <div id="richiesta" class="mt-5 scroll-mt-24" data-panel="info" role="tabpanel">
+                <h3 class="mb-4 text-lg font-bold" data-panel-title>Richiedi informazioni</h3>
                 @include('site.partials.inquiry-form', ['vehicleId' => $v['id'], 'defaultMessage' => 'Buongiorno, vorrei avere maggiori informazioni su questo veicolo.'])
             </div>
+            @if ($booking)
+                <div id="appuntamento" class="mt-8 scroll-mt-24" data-panel="appointment" role="tabpanel">
+                    <h3 class="text-lg font-bold" data-panel-title>Fissa un appuntamento</h3>
+                    <p class="mb-5 mt-1 text-sm text-neutral-600">Vieni a vedere il veicolo di persona: scegli un orario libero e lo teniamo riservato per te.</p>
+                    @include('site.partials.appointment-form', ['vehicleId' => $v['id']])
+                </div>
+            @endif
         </section>
     </div>
 @endsection

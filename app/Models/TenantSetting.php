@@ -18,11 +18,23 @@ class TenantSetting extends Model
     protected $fillable = self::EDITABLE;
 
     /** Allineato al default del database: un record appena creato espone il valore corretto. */
-    protected $attributes = ['show_negotiating_on_site' => true];
+    protected $attributes = [
+        'show_negotiating_on_site' => true,
+        'appointments_enabled' => true,
+        'appointment_slot_minutes' => 30,
+        'appointment_min_notice_hours' => 12,
+        'appointment_days_ahead' => 30,
+    ];
 
     protected function casts(): array
     {
-        return ['show_negotiating_on_site' => 'boolean'];
+        return [
+            'show_negotiating_on_site' => 'boolean',
+            'appointments_enabled' => 'boolean',
+            'appointment_slot_minutes' => 'integer',
+            'appointment_min_notice_hours' => 'integer',
+            'appointment_days_ahead' => 'integer',
+        ];
     }
 
     /** Impostazioni del tenant corrente (create vuote al primo accesso). */

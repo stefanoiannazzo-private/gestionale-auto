@@ -113,6 +113,69 @@ onReady(() => {
         });
     }
 
+    // Scheda veicolo › Contattaci: schede «Richiedi informazioni» / «Fissa un appuntamento».
+    // Senza JavaScript i due moduli restano uno sotto l'altro.
+    const contact = document.querySelector<HTMLElement>('[data-contact]');
+    const tabs = contact?.querySelector<HTMLElement>('[data-contact-tabs]');
+    if (contact && tabs) {
+        const panels = Array.from(contact.querySelectorAll<HTMLElement>('[data-panel]'));
+        const buttons = Array.from(tabs.querySelectorAll<HTMLButtonElement>('[data-tab]'));
+        tabs.classList.remove('hidden');
+        tabs.classList.add('flex');
+        contact.querySelectorAll<HTMLElement>('[data-panel-title]').forEach((t) => t.classList.add('sr-only'));
+        const select = (name: string) => {
+            buttons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+            panels.forEach((p) => {
+                p.hidden = p.dataset.panel !== name;
+                p.classList.replace('mt-8', 'mt-5');
+            });
+        };
+        const fromHash = () => (location.hash === '#appuntamento' ? 'appointment' : location.hash === '#richiesta' ? 'info' : null);
+        select(fromHash() ?? contact.dataset.active ?? 'info');
+        buttons.forEach((b) => b.addEventListener('click', () => select(b.dataset.tab ?? 'info')));
+        document.querySelectorAll<HTMLAnchorElement>('[data-contact-tab]').forEach((a) =>
+            a.addEventListener('click', () => select(a.dataset.contactTab ?? 'info')),
+        );
+        window.addEventListener('hashchange', () => {
+            const t = fromHash();
+            if (t) select(t);
+        });
+    }
+
+    // Appuntamento: prima il giorno, poi gli orari di quel giorno.
+    const booking = document.querySelector<HTMLFormElement>('form[data-booking]');
+    if (booking) {
+        const days = booking.querySelector<HTMLElement>('[data-booking-days]');
+        const dayButtons = Array.from(booking.querySelectorAll<HTMLButtonElement>('[data-day]'));
+        const groups = Array.from(booking.querySelectorAll<HTMLElement>('[data-day-times]'));
+        const summary = booking.querySelector<HTMLElement>('[data-booking-summary]');
+        days?.classList.remove('hidden');
+        days?.classList.add('flex');
+        booking.querySelectorAll<HTMLElement>('[data-day-title]').forEach((t) => t.classList.add('sr-only'));
+        const showDay = (date: string) => {
+            dayButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.day === date)));
+            groups.forEach((g) => (g.hidden = g.dataset.dayTimes !== date));
+        };
+        showDay(groups.find((g) => g.dataset.initial === 'true')?.dataset.dayTimes ?? dayButtons[0]?.dataset.day ?? '');
+        dayButtons.forEach((b) => b.addEventListener('click', () => showDay(b.dataset.day ?? '')));
+        booking.querySelectorAll<HTMLInputElement>('input[name="slot"]').forEach((r) =>
+            r.addEventListener('change', () => {
+                if (summary && r.checked) summary.textContent = `Hai scelto: ${r.dataset.label}`;
+            }),
+        );
+        booking.addEventListener('submit', (e) => {
+            if (!booking.querySelector('input[name="slot"]:checked')) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (summary) {
+                    summary.textContent = 'Scegli prima giorno e orario.';
+                    summary.classList.add('text-red-700');
+                    summary.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                }
+            }
+        });
+    }
+
     // Invio richiesta: un solo clic
     document.querySelectorAll<HTMLFormElement>('form[data-once]').forEach((f) =>
         f.addEventListener('submit', () => {

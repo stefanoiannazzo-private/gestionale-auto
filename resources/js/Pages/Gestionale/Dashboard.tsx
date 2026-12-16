@@ -8,6 +8,7 @@ type Props = {
     stock: { for_sale: number; negotiating: number; drafts: number; sold_month: number; on_site: number } | null;
     oldest: Array<{ id: number; title: string; days: number; status: string; status_label: string }> | null;
     overdue: { count: number; items: Array<{ id: number; description: string; supplier: string | null; vehicle_id: number; vehicle: string | null; days_late: number }> } | null;
+    appointmentsToConfirm: number | null;
     inquiries: { new: number; items: Array<{ id: number; name: string; vehicle: string | null; status: string; created_at: string | null }> } | null;
     publicationIssues: {
         count: number;
@@ -65,9 +66,14 @@ function More({ href, children }: { href: string; children: ReactNode }) {
     );
 }
 
-export default function Dashboard({ stock, oldest, overdue, inquiries, publicationIssues, imports, draftSales, economics }: Props) {
+export default function Dashboard({ stock, oldest, overdue, appointmentsToConfirm, inquiries, publicationIssues, imports, draftSales, economics }: Props) {
     const { auth, gestionalePath: g } = usePage<SharedProps>().props;
     const todo: Array<{ label: string; href: string }> = [];
+    if (appointmentsToConfirm)
+        todo.push({
+            label: `${appointmentsToConfirm} ${appointmentsToConfirm === 1 ? 'appuntamento da confermare' : 'appuntamenti da confermare'}`,
+            href: `${g}/agenda?vista=da-confermare`,
+        });
     if (inquiries && inquiries.new > 0) todo.push({ label: `${inquiries.new} ${inquiries.new === 1 ? 'richiesta dal sito da gestire' : 'richieste dal sito da gestire'}`, href: `${g}/richieste?stato=new` });
     if (overdue && overdue.count > 0) todo.push({ label: `${overdue.count} ${overdue.count === 1 ? 'lavorazione in ritardo' : 'lavorazioni in ritardo'}`, href: `${g}/lavorazioni?in_ritardo=1` });
     if (publicationIssues && publicationIssues.count > 0)

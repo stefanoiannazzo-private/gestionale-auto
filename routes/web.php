@@ -122,6 +122,19 @@ Route::middleware(['tenant.host', 'noindex'])
                 Route::post('clienti/{customer}/ripristina', [Gestionale\CustomerController::class, 'restore'])->whereNumber('customer')->name('customers.restore');
             });
 
+            Route::middleware('can:customers.manage')->prefix('agenda')->name('agenda.')->group(function () {
+                Route::get('/', [Gestionale\AgendaController::class, 'index'])->name('index');
+                Route::post('/', [Gestionale\AgendaController::class, 'store'])->name('store');
+                Route::post('{appointment}/conferma', [Gestionale\AgendaController::class, 'confirm'])->whereNumber('appointment')->name('confirm');
+                Route::post('{appointment}/rifiuta', [Gestionale\AgendaController::class, 'decline'])->whereNumber('appointment')->name('decline');
+                Route::post('{appointment}/reinvia-email', [Gestionale\AgendaController::class, 'resend'])->whereNumber('appointment')->middleware('throttle:10,1')->name('resend');
+                Route::middleware('can:settings.manage')->group(function () {
+                    Route::put('disponibilita', [Gestionale\AgendaController::class, 'updateAvailability'])->name('availability.update');
+                    Route::post('chiusure', [Gestionale\AgendaController::class, 'storeClosure'])->name('closures.store');
+                    Route::delete('chiusure/{closure}', [Gestionale\AgendaController::class, 'destroyClosure'])->whereNumber('closure')->name('closures.destroy');
+                });
+            });
+
             Route::middleware('can:suppliers.manage')->group(function () {
                 Route::get('fornitori', [Gestionale\SupplierController::class, 'index'])->name('suppliers.index');
                 Route::get('fornitori/nuovo', [Gestionale\SupplierController::class, 'create'])->name('suppliers.create');
@@ -275,6 +288,7 @@ Route::middleware('tenant.host')->name('site.')->group(function () {
         Route::get($page, fn () => app(Site\SiteController::class)->page($page))->name('page.'.$page);
     }
     Route::post('richieste', [Site\InquiryController::class, 'store'])->middleware('throttle:20,1')->name('inquiries.store');
+    Route::post('appuntamenti', [Site\AppointmentController::class, 'store'])->middleware('throttle:20,1')->name('appointments.store');
     Route::get('sitemap.xml', [Site\SiteController::class, 'sitemap'])->name('sitemap');
     Route::get('robots.txt', [Site\SiteController::class, 'robots'])->name('robots');
 });
