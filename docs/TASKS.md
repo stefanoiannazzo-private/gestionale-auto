@@ -155,5 +155,6 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 - [x] Disponibilità: fasce settimanali, giorni di chiusura, durata, preavviso, giorni prenotabili, interruttore per sospendere (D-050).
 - [x] Sito: «Contattaci» con le schede «Richiedi informazioni» e «Fissa un appuntamento» (giorno › orario › dati › conferma), funziona anche senza JavaScript.
 - [x] Gestionale › Agenda: da confermare, in programma, archivio, nuovo appuntamento a mano, conferma/rifiuto/annullamento con email al cliente (conferma con .ics), reinvio dopo un errore; voce in bacheca.
+- [x] Calendario (vista predefinita): giorno, settimana, mese, con fasce di apertura e chiusure; clic su uno spazio → nuovo appuntamento, clic su un appuntamento → conferma/rifiuto (`Components/AgendaCalendar.tsx`).
 - [x] Test in `tests/Feature/Site/AgendaTest.php`.
 - [ ] Invio email reale: richiede `MAIL_PASSWORD` della casella noreply su Aruba.

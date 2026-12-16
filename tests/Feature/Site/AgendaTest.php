@@ -168,7 +168,7 @@ class AgendaTest extends TestCase
         $this->post($this->site('/appuntamenti'), $this->booking($id))->assertSessionHas('appointment_sent');
         $a = $this->inAlfa(fn () => Appointment::query()->firstOrFail());
 
-        $this->get($this->gest('/agenda'))->assertOk()->assertInertia(fn ($page) => $page->component('Gestionale/Agenda/Index')
+        $this->get($this->gest('/agenda?vista=da-confermare'))->assertOk()->assertInertia(fn ($page) => $page->component('Gestionale/Agenda/Index')
             ->where('view', 'da-confermare')->where('counts.toConfirm', 1)
             ->where('appointments.data.0.name', 'Luca D\'Angelo')->where('appointments.data.0.vehicle_id', $id)->where('appointments.data.0.start', '09:00'));
 
@@ -271,8 +271,35 @@ class AgendaTest extends TestCase
 
         $beta = $this->makeTenant('beta');
         $this->loginTenantUser($this->makeUser($beta, UserRole::Admin, 'admin@beta.test'));
-        $this->get($this->tenantUrl($beta, '/gestionale/agenda'))->assertOk()->assertInertia(fn ($page) => $page->where('counts.toConfirm', 0)->where('appointments.data', []));
+        $this->get($this->tenantUrl($beta, '/gestionale/agenda?vista=da-confermare'))->assertOk()->assertInertia(fn ($page) => $page->where('counts.toConfirm', 0)->where('appointments.data', []));
+        $this->get($this->tenantUrl($beta, '/gestionale/agenda?modo=settimana&data=2027-01-05'))->assertOk()->assertInertia(fn ($page) => $page->where('calendar.events', []));
         $this->post($this->tenantUrl($beta, "/gestionale/agenda/{$a->id}/conferma"))->assertNotFound();
         $this->assertSame('requested', $a->refresh()->status);
+    }
+
+    public function test_calendar_shows_day_week_and_month_with_free_hours(): void
+    {
+        Mail::fake();
+        $id = $this->vehicle();
+        $this->openWeekdays();
+        $this->post($this->site('/appuntamenti'), $this->booking($id, ['slot' => '2027-01-06 10:00']))->assertSessionHas('appointment_sent');
+        $this->post($this->gest('/agenda/chiusure'), ['starts_on' => '2027-01-07', 'note' => 'Fiera'])->assertSessionHas('status');
+
+        $this->get($this->gest('/agenda'))->assertOk()->assertInertia(fn ($page) => $page->where('view', 'calendario')
+            ->where('calendar.mode', 'settimana')->where('calendar.from', '2027-01-04')->where('calendar.to', '2027-01-10')
+            ->where('calendar.title', '4–10 gennaio 2027')->where('calendar.prev', '2026-12-28')->where('calendar.next', '2027-01-11')
+            ->has('calendar.events', 1)->where('calendar.events.0.start', '10:00')->where('calendar.events.0.vehicle_id', $id)->where('calendar.events.0.status', 'requested')
+            ->has('calendar.rules', 5)->where('calendar.closures.0.note', 'Fiera')->where('calendar.min_hour', 8)->where('calendar.max_hour', 19));
+
+        $this->get($this->gest('/agenda?vista=calendario&modo=giorno&data=2027-01-05'))->assertInertia(fn ($page) => $page
+            ->where('calendar.from', '2027-01-05')->where('calendar.title', 'Martedì 5 gennaio 2027')->has('calendar.events', 0));
+        $this->get($this->gest('/agenda?vista=calendario&modo=mese&data=2027-01-20'))->assertInertia(fn ($page) => $page
+            ->where('calendar.from', '2026-12-28')->where('calendar.to', '2027-01-31')->where('calendar.title', 'Gennaio 2027')->has('calendar.events', 1));
+        $this->get($this->gest('/agenda?vista=calendario&modo=mese&data=sbagliata'))->assertOk()->assertInertia(fn ($page) => $page->where('calendar.anchor', '2027-01-04'));
+
+        // Clic su uno spazio del calendario: appuntamento a mano, si resta sul calendario.
+        $this->from($this->gest('/agenda?vista=calendario&modo=giorno&data=2027-01-05'))
+            ->post($this->gest('/agenda'), ['date' => '2027-01-05', 'start_time' => '16:00', 'end_time' => '16:30', 'name' => 'Visita fuori orario'])
+            ->assertRedirect($this->gest('/agenda?vista=calendario&modo=giorno&data=2027-01-05'));
     }
 }

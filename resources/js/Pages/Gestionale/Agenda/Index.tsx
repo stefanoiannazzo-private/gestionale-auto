@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import AgendaCalendar, { type CalendarData } from '../../../Components/AgendaCalendar';
 import SearchPicker from '../../../Components/SearchPicker';
 import SidePanel from '../../../Components/SidePanel';
 import { Button, Card, Checkbox, EmptyState, Field, Pagination, Select, StatusBadge, Textarea, cx, formatDateTime } from '../../../Components/ui';
@@ -45,7 +46,7 @@ type Availability = {
     free_total: number;
 };
 
-type View = 'da-confermare' | 'in-programma' | 'archivio' | 'disponibilita';
+type View = 'calendario' | 'da-confermare' | 'in-programma' | 'archivio' | 'disponibilita';
 
 type Props = {
     view: View;
@@ -53,6 +54,7 @@ type Props = {
     counts: { toConfirm: number; upcoming: number };
     today: string;
     availability: Availability | null;
+    calendar: (Omit<CalendarData, 'events'> & { events: Row[] }) | null;
     canEditAvailability: boolean;
     bookingOpen: boolean;
     vehicles: Array<{ value: string; label: string }>;
@@ -74,11 +76,15 @@ export default function Index(props: Props) {
     const { view, appointments, counts, bookingOpen } = props;
     const { gestionalePath } = usePage<SharedProps>().props;
     const base = `${gestionalePath}/agenda`;
-    const [creating, setCreating] = useState(false);
+    const [creating, setCreating] = useState<{ date: string; start: string } | null>(null);
+    const [declining, setDeclining] = useState<Row | null>(null);
+    const [opened, setOpened] = useState<number | null>(null);
+    const openedRow = props.calendar?.events.find((e) => e.id === opened) ?? null;
 
     const tabs: Array<{ value: View; label: string; count?: number }> = [
+        { value: 'calendario', label: 'Calendario' },
         { value: 'da-confermare', label: 'Da confermare', count: counts.toConfirm },
-        { value: 'in-programma', label: 'In programma', count: counts.upcoming },
+        { value: 'in-programma', label: 'Elenco', count: counts.upcoming },
         { value: 'archivio', label: 'Archivio' },
         { value: 'disponibilita', label: 'Disponibilità' },
     ];
@@ -98,7 +104,7 @@ export default function Index(props: Props) {
                             </>
                         )}
                     </p>
-                    <Button onClick={() => setCreating(true)}>+ Nuovo appuntamento</Button>
+                    <Button onClick={() => setCreating({ date: props.today, start: '10:00' })}>+ Nuovo appuntamento</Button>
                 </div>
 
                 <div role="tablist" aria-label="Viste dell'agenda" className="flex flex-wrap gap-1">
@@ -128,20 +134,36 @@ export default function Index(props: Props) {
                     ))}
                 </div>
 
-                {view === 'disponibilita' && props.availability ? (
-                    <AvailabilityEditor availability={props.availability} canEdit={props.canEditAvailability} base={base} />
-                ) : (
-                    appointments && <AppointmentList view={view} appointments={appointments} base={base} />
+                {view === 'calendario' && props.calendar && (
+                    <AgendaCalendar
+                        data={props.calendar}
+                        base={base}
+                        today={props.today}
+                        slotMinutes={props.slotMinutes}
+                        onCreate={(date, start) => setCreating({ date, start })}
+                        onOpen={(id) => setOpened(id)}
+                    />
                 )}
+                {view === 'disponibilita' && props.availability && <AvailabilityEditor availability={props.availability} canEdit={props.canEditAvailability} base={base} />}
+                {appointments && <AppointmentList view={view} appointments={appointments} base={base} onDecline={setDeclining} />}
             </div>
-            <NewAppointment open={creating} onClose={() => setCreating(false)} base={base} vehicles={props.vehicles} today={props.today} slotMinutes={props.slotMinutes} />
+            <NewAppointment preset={creating} onClose={() => setCreating(null)} base={base} vehicles={props.vehicles} slotMinutes={props.slotMinutes} />
+            <EventPanel
+                row={openedRow}
+                base={base}
+                onClose={() => setOpened(null)}
+                onDecline={(r) => {
+                    setOpened(null);
+                    setDeclining(r);
+                }}
+            />
+            <DeclinePanel row={declining} onClose={() => setDeclining(null)} base={base} />
         </GestionaleLayout>
     );
 }
 
-function AppointmentList({ view, appointments, base }: { view: View; appointments: Paginated<Row>; base: string }) {
+function AppointmentList({ view, appointments, base, onDecline: setDeclining }: { view: View; appointments: Paginated<Row>; base: string; onDecline: (r: Row) => void }) {
     const { gestionalePath } = usePage<SharedProps>().props;
-    const [declining, setDeclining] = useState<Row | null>(null);
     const [busy, setBusy] = useState<number | null>(null);
 
     const post = (r: Row, action: string) =>
@@ -246,8 +268,97 @@ function AppointmentList({ view, appointments, base }: { view: View; appointment
                 })}
             </ul>
             <Pagination meta={appointments} />
-            <DeclinePanel row={declining} onClose={() => setDeclining(null)} base={base} />
         </Card>
+    );
+}
+
+function EventPanel({ row, base, onClose, onDecline }: { row: Row | null; base: string; onClose: () => void; onDecline: (r: Row) => void }) {
+    const { gestionalePath } = usePage<SharedProps>().props;
+    const [busy, setBusy] = useState(false);
+    const requested = row?.status === 'requested';
+    return (
+        <SidePanel
+            open={row !== null}
+            title={requested ? 'Richiesta da confermare' : 'Appuntamento'}
+            submitLabel={requested ? 'Conferma e avvisa il cliente' : row && !row.past ? 'Annulla appuntamento' : 'Chiudi'}
+            processing={busy}
+            onClose={onClose}
+            onSubmit={() => {
+                if (!row) return;
+                if (requested)
+                    router.post(`${base}/${row.id}/conferma`, {}, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose });
+                else if (!row.past) onDecline(row);
+                else onClose();
+            }}
+        >
+            {row && (
+                <div className="space-y-4">
+                    <div>
+                        <p className="text-sm text-neutral-600">{row.day_label}</p>
+                        <p className="text-2xl font-bold tabular-nums">
+                            {row.start}–{row.end}
+                        </p>
+                        <p className="mt-1">
+                            <StatusBadge status={STATUS_STYLE[row.status]} label={row.status_label} />
+                            {row.source === 'manual' && <span className="ml-2 text-xs text-neutral-500">inserito a mano</span>}
+                        </p>
+                    </div>
+                    <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
+                        <dt className="text-neutral-500">Cliente</dt>
+                        <dd className="font-semibold">{row.name}</dd>
+                        <dt className="text-neutral-500">Veicolo</dt>
+                        <dd>
+                            {row.vehicle_id ? (
+                                <Link href={`${gestionalePath}/veicoli/${row.vehicle_id}`} className="font-medium text-brand-800 hover:underline">
+                                    🚗 {row.vehicle_title}
+                                </Link>
+                            ) : (
+                                (row.vehicle_title ?? '—')
+                            )}
+                        </dd>
+                        <dt className="text-neutral-500">Contatti</dt>
+                        <dd>
+                            {row.email && (
+                                <a href={`mailto:${row.email}`} className="block text-brand-800 underline">
+                                    {row.email}
+                                </a>
+                            )}
+                            {row.phone && (
+                                <a href={`tel:${row.phone.replace(/[^0-9+]/g, '')}`} className="block text-brand-800 underline">
+                                    {row.phone}
+                                </a>
+                            )}
+                            {!row.email && !row.phone && '—'}
+                        </dd>
+                        {row.notes && (
+                            <>
+                                <dt className="text-neutral-500">Note</dt>
+                                <dd className="whitespace-pre-line">{row.notes}</dd>
+                            </>
+                        )}
+                    </dl>
+                    <p className="text-xs text-neutral-500">
+                        {row.source === 'site' && <>Richiesto dal sito il {formatDateTime(row.created_at)}. </>}
+                        {row.decided_by && row.status !== 'requested' && (
+                            <>
+                                {row.status_label} da {row.decided_by} il {formatDateTime(row.decided_at)}.{' '}
+                            </>
+                        )}
+                        {row.customer_mail}
+                    </p>
+                    {requested && (
+                        <Button type="button" variant="secondary" onClick={() => onDecline(row)}>
+                            Rifiuta la richiesta
+                        </Button>
+                    )}
+                    {row.customer_mail_failed && (
+                        <Button type="button" variant="secondary" onClick={() => router.post(`${base}/${row.id}/reinvia-email`, {}, { preserveScroll: true })}>
+                            Reinvia email
+                        </Button>
+                    )}
+                </div>
+            )}
+        </SidePanel>
     );
 }
 
@@ -301,36 +412,46 @@ function DeclinePanel({ row, onClose, base }: { row: Row | null; onClose: () => 
 }
 
 function NewAppointment({
-    open,
+    preset,
     onClose,
     base,
     vehicles,
-    today,
     slotMinutes,
 }: {
-    open: boolean;
+    preset: { date: string; start: string } | null;
     onClose: () => void;
     base: string;
     vehicles: Props['vehicles'];
-    today: string;
     slotMinutes: number;
 }) {
+    const open = preset !== null;
     const addMinutes = (hm: string, m: number) => {
         const [h, mm] = hm.split(':').map(Number);
         const t = Math.min(h * 60 + mm + m, 23 * 60 + 59);
         return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     };
-    const form = useForm({ date: today, start_time: '10:00', end_time: addMinutes('10:00', slotMinutes), name: '', email: '', phone: '', notes: '', vehicle_id: '', send_mail: true });
+    const form = useForm({ date: '', start_time: '10:00', end_time: addMinutes('10:00', slotMinutes), name: '', email: '', phone: '', notes: '', vehicle_id: '', send_mail: true });
+    useEffect(() => {
+        if (preset) {
+            form.clearErrors();
+            form.setData((d) => ({ ...d, date: preset.date, start_time: preset.start, end_time: addMinutes(preset.start, slotMinutes) }));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [preset]);
     return (
         <SidePanel
             open={open}
             title="Nuovo appuntamento"
             submitLabel="Salva appuntamento"
             processing={form.processing}
-            onClose={onClose}
+            onClose={() => {
+                form.reset();
+                onClose();
+            }}
             onSubmit={() => {
                 form.transform((d) => ({ ...d, vehicle_id: d.vehicle_id || null }));
                 form.post(base, {
+                    preserveScroll: true,
                     onSuccess: () => {
                         form.reset();
                         onClose();

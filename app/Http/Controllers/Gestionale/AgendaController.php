@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Agenda\AgendaService;
 use App\Services\Audit\AuditLogger;
 use App\Support\Tenancy\TenantContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,18 +42,17 @@ class AgendaController extends Controller
 
     public function index(Request $request, AgendaService $agenda): Response
     {
-        $view = in_array($request->query('vista'), ['da-confermare', 'in-programma', 'archivio', 'disponibilita'], true)
-            ? $request->query('vista') : null;
+        $view = in_array($request->query('vista'), ['calendario', 'da-confermare', 'in-programma', 'archivio', 'disponibilita'], true)
+            ? $request->query('vista') : 'calendario';
         $today = $agenda->now()->toDateString();
         $toConfirm = Appointment::query()->where('status', 'requested')->count();
-        $view ??= $toConfirm > 0 ? 'da-confermare' : 'in-programma';
 
         /** @var User $user */
         $user = $request->user();
         $settings = TenantSetting::current();
 
         $appointments = null;
-        if ($view !== 'disponibilita') {
+        if (! in_array($view, ['disponibilita', 'calendario'], true)) {
             $query = Appointment::query()->with(['stockEntry.vehicle.make', 'stockEntry.vehicle.model', 'decider']);
             match ($view) {
                 'da-confermare' => $query->where('status', 'requested')->orderBy('date')->orderBy('start_time'),
@@ -72,6 +72,7 @@ class AgendaController extends Controller
             ],
             'today' => $today,
             'availability' => $view === 'disponibilita' ? $this->availability($settings, $agenda) : null,
+            'calendar' => $view === 'calendario' ? $this->calendar($request, $agenda, $today) : null,
             'canEditAvailability' => $user->hasPermission(Permission::SettingsManage),
             'bookingOpen' => $agenda->bookingOpen($settings),
             'vehicles' => StockEntry::query()->with(['vehicle.make', 'vehicle.model'])
@@ -104,8 +105,7 @@ class AgendaController extends Controller
         }
         $a = $agenda->createManual($data, $entry, $request->user());
 
-        return redirect()->route('gestionale.agenda.index', ['vista' => 'in-programma'])
-            ->with('status', 'Appuntamento inserito per '.$a->whenLabel().'.');
+        return back()->with('status', 'Appuntamento inserito per '.$a->whenLabel().'.');
     }
 
     public function confirm(Request $request, Appointment $appointment, AgendaService $agenda): RedirectResponse
@@ -233,6 +233,69 @@ class AgendaController extends Controller
             'decided_by' => $a->decider?->name,
             'decided_at' => $a->decided_at?->toIso8601String(),
             'created_at' => $a->created_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Calendario giorno/settimana/mese: appuntamenti attivi del periodo, fasce orarie e chiusure
+     * per colorare gli spazi liberi, limiti della griglia oraria.
+     *
+     * @return array<string, mixed>
+     */
+    private function calendar(Request $request, AgendaService $agenda, string $today): array
+    {
+        $mode = in_array($request->query('modo'), ['giorno', 'settimana', 'mese'], true) ? $request->query('modo') : 'settimana';
+        try {
+            $anchor = CarbonImmutable::createFromFormat('!Y-m-d', (string) $request->query('data'), config('agenda.timezone')) ?: null;
+        } catch (\Throwable) {
+            $anchor = null;
+        }
+        $anchor ??= CarbonImmutable::parse($today, config('agenda.timezone'));
+
+        [$from, $to] = match ($mode) {
+            'giorno' => [$anchor, $anchor],
+            'settimana' => [$anchor->startOfWeek(CarbonImmutable::MONDAY), $anchor->startOfWeek(CarbonImmutable::MONDAY)->addDays(6)],
+            default => [$anchor->startOfMonth()->startOfWeek(CarbonImmutable::MONDAY), $anchor->endOfMonth()->endOfWeek(CarbonImmutable::SUNDAY)],
+        };
+
+        $events = Appointment::query()->with(['stockEntry.vehicle.make', 'stockEntry.vehicle.model', 'decider'])
+            ->whereIn('status', Appointment::ACTIVE)
+            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
+            ->orderBy('date')->orderBy('start_time')->get()
+            ->map(fn (Appointment $a) => $this->row($a, $today))->all();
+
+        $rules = AvailabilityRule::query()->orderBy('weekday')->orderBy('start_time')->get();
+        $hours = collect($rules)->flatMap(fn (AvailabilityRule $r) => [$r->startHm(), $r->endHm()])
+            ->merge(collect($events)->flatMap(fn ($e) => [$e['start'], $e['end']]));
+        $minHour = min(8, (int) substr((string) ($hours->min() ?? '08:00'), 0, 2));
+        $maxHm = (string) ($hours->max() ?? '19:00');
+        $maxHour = max(19, (int) substr($maxHm, 0, 2) + (substr($maxHm, 3, 2) !== '00' ? 1 : 0));
+
+        $titles = [
+            'giorno' => ucfirst($anchor->locale('it')->isoFormat('dddd D MMMM YYYY')),
+            'settimana' => $from->month === $to->month
+                ? $from->day.'–'.$to->day.' '.$to->locale('it')->isoFormat('MMMM YYYY')
+                : $from->locale('it')->isoFormat('D MMM').' – '.$to->locale('it')->isoFormat('D MMM YYYY'),
+            'mese' => ucfirst($anchor->locale('it')->isoFormat('MMMM YYYY')),
+        ];
+        $step = ['giorno' => 'addDay', 'settimana' => 'addWeek', 'mese' => 'addMonth'][$mode];
+        $back = ['giorno' => 'subDay', 'settimana' => 'subWeek', 'mese' => 'subMonth'][$mode];
+
+        return [
+            'mode' => $mode,
+            'anchor' => $anchor->toDateString(),
+            'month' => $anchor->format('Y-m'),
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'title' => $titles[$mode],
+            'prev' => $anchor->{$back}()->toDateString(),
+            'next' => $anchor->{$step}()->toDateString(),
+            'events' => $events,
+            'rules' => $rules->map(fn (AvailabilityRule $r) => ['weekday' => $r->weekday, 'start_time' => $r->startHm(), 'end_time' => $r->endHm()])->all(),
+            'closures' => AvailabilityClosure::query()->where('ends_on', '>=', $from->toDateString())->where('starts_on', '<=', $to->toDateString())->get()
+                ->map(fn (AvailabilityClosure $c) => ['starts_on' => $c->starts_on->toDateString(), 'ends_on' => $c->ends_on->toDateString(), 'note' => $c->note])->all(),
+            'min_hour' => $minHour,
+            'max_hour' => min(24, $maxHour),
         ];
     }
 
