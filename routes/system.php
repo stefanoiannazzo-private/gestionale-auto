@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('_sistema')->name('system.')->group(function () {
     Route::post('aggiorna', [SystemController::class, 'update'])->name('update');
     Route::post('attivita', [SystemController::class, 'tick'])->name('tick');
+    Route::post('prova-smtp', [SystemController::class, 'smtpCheck'])->name('smtp');
     Route::post('ultimi-errori', [SystemController::class, 'recentErrors'])->name('errors');
     Route::post('primo-superadmin', [SystemController::class, 'bootstrapSuperadmin'])->name('superadmin');
 });

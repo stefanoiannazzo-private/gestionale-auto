@@ -103,6 +103,50 @@ class SystemController extends Controller
         return response()->json(['ok' => true, 'email' => $admin->email]);
     }
 
+    /**
+     * Prova di collegamento alla casella SMTP: EHLO e autenticazione, nessun messaggio inviato.
+     * Restituisce la configurazione (senza password) e il dialogo con il server, con le credenziali oscurate.
+     */
+    public function smtpCheck(Request $request): JsonResponse
+    {
+        $this->authorizeToken($request);
+        $cfg = config('mail.mailers.smtp');
+        $info = [
+            'mailer' => config('mail.default'),
+            'host' => $cfg['host'] ?? null,
+            'port' => $cfg['port'] ?? null,
+            'scheme' => $cfg['scheme'] ?? null,
+            'username' => $cfg['username'] ?? null,
+            'password_length' => strlen((string) ($cfg['password'] ?? '')),
+            'from' => config('mail.from.address'),
+            'ehlo' => $cfg['local_domain'] ?? null,
+        ];
+        try {
+            $transport = app('mail.manager')->createSymfonyTransport($cfg);
+            $transport->start();
+            $debug = method_exists($transport, 'getStream') ? $transport->getStream()->getDebug() : '';
+            $transport->stop();
+
+            return response()->json(['ok' => true, 'config' => $info, 'dialog' => self::redact($debug)]);
+        } catch (Throwable $e) {
+            $debug = method_exists($e, 'getDebug') ? $e->getDebug() : '';
+            $chain = [];
+            for ($x = $e; $x !== null; $x = $x->getPrevious()) {
+                $chain[] = get_class($x).': '.$x->getMessage();
+            }
+
+            return response()->json(['ok' => false, 'config' => $info, 'errors' => $chain, 'dialog' => self::redact($debug)]);
+        }
+    }
+
+    /** Oscura le righe con le credenziali (AUTH e risposte in base64 del client). */
+    private static function redact(string $debug): array
+    {
+        return collect(preg_split('/\R/', $debug))->filter()
+            ->map(fn (string $l) => preg_match('/^> (AUTH\s+\S+\s+\S+|[A-Za-z0-9+\/=]{6,})\s*$/', $l) ? '> [credenziali oscurate]' : $l)
+            ->values()->all();
+    }
+
     private function authorizeToken(Request $request): void
     {
         $expected = (string) config('platform.system_token');
