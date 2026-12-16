@@ -20,4 +20,4 @@ jobs:
           TOKEN: ${{ secrets.SYSTEM_TOKEN }}
           SITE_URL: ${{ vars.SITE_URL || 'https://www.davidegallogarage.it' }}
         run: |
-          curl -sS --max-time 90 -X POST --data-urlencode "token=$TOKEN" -H 'Accept: application/json' "$SITE_URL/_sistema/prova-smtp" | python3 -m json.tool
+          curl -sS --max-time 150 -X POST --data-urlencode "token=$TOKEN" -H 'Accept: application/json' "$SITE_URL/_sistema/prova-smtp" | python3 -m json.tool

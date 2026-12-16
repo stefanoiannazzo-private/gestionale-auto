@@ -121,21 +121,63 @@ class SystemController extends Controller
             'from' => config('mail.from.address'),
             'ehlo' => $cfg['local_domain'] ?? null,
         ];
+        $variants = [
+            'configurata' => $cfg,
+            'smtps.aruba.it:465 ssl' => array_merge($cfg, ['host' => 'smtps.aruba.it', 'port' => 465, 'scheme' => 'smtps']),
+            'smtp.aruba.it:465 ssl' => array_merge($cfg, ['host' => 'smtp.aruba.it', 'port' => 465, 'scheme' => 'smtps']),
+            'smtps.aruba.it:587 starttls' => array_merge($cfg, ['host' => 'smtps.aruba.it', 'port' => 587, 'scheme' => 'smtp']),
+            'smtp.aruba.it:587 starttls' => array_merge($cfg, ['host' => 'smtp.aruba.it', 'port' => 587, 'scheme' => 'smtp']),
+            'smtp.aruba.it:25' => array_merge($cfg, ['host' => 'smtp.aruba.it', 'port' => 25, 'scheme' => 'smtp']),
+            'localhost:25' => array_merge($cfg, ['host' => '127.0.0.1', 'port' => 25, 'scheme' => 'smtp', 'username' => null, 'password' => null]),
+        ];
+        $results = [];
+        foreach ($variants as $name => $c) {
+            $results[$name] = $this->trySmtp($c);
+        }
+        $probes = [];
+        foreach (['smtps.aruba.it:465', 'smtp.aruba.it:465', 'smtps.aruba.it:587', 'smtp.aruba.it:587', 'smtp.aruba.it:25', '127.0.0.1:25'] as $hp) {
+            [$h, $port] = explode(':', $hp);
+            $errno = 0;
+            $err = '';
+            $fp = @fsockopen($h, (int) $port, $errno, $err, 5);
+            if ($fp) {
+                stream_set_timeout($fp, 5);
+                $banner = trim((string) fgets($fp, 512));
+                fclose($fp);
+                $probes[$hp] = 'aperta'.($banner !== '' ? ': '.mb_substr($banner, 0, 120) : ' (nessun saluto in chiaro)');
+            } else {
+                $probes[$hp] = "chiusa ({$errno} {$err})";
+            }
+        }
+
+        return response()->json([
+            'ok' => collect($results)->contains(fn ($r) => $r['ok']),
+            'config' => $info,
+            'mail_function' => function_exists('mail') && ! in_array('mail', array_map('trim', explode(',', (string) ini_get('disable_functions'))), true),
+            'sendmail_path' => ini_get('sendmail_path'),
+            'openssl' => OPENSSL_VERSION_TEXT,
+            'porte' => $probes,
+            'prove' => $results,
+        ]);
+    }
+
+    /** @return array{ok: bool, errors?: list<string>, dialog: list<string>} */
+    private function trySmtp(array $cfg): array
+    {
         try {
-            $transport = app('mail.manager')->createSymfonyTransport($cfg);
+            $transport = app('mail.manager')->createSymfonyTransport(array_merge($cfg, ['timeout' => 8]));
             $transport->start();
             $debug = method_exists($transport, 'getStream') ? $transport->getStream()->getDebug() : '';
             $transport->stop();
 
-            return response()->json(['ok' => true, 'config' => $info, 'dialog' => self::redact($debug)]);
+            return ['ok' => true, 'dialog' => self::redact($debug)];
         } catch (Throwable $e) {
-            $debug = method_exists($e, 'getDebug') ? $e->getDebug() : '';
             $chain = [];
             for ($x = $e; $x !== null; $x = $x->getPrevious()) {
-                $chain[] = get_class($x).': '.$x->getMessage();
+                $chain[] = class_basename($x).': '.$x->getMessage();
             }
 
-            return response()->json(['ok' => false, 'config' => $info, 'errors' => $chain, 'dialog' => self::redact($debug)]);
+            return ['ok' => false, 'errors' => $chain, 'dialog' => self::redact(method_exists($e, 'getDebug') ? $e->getDebug() : '')];
         }
     }
 
