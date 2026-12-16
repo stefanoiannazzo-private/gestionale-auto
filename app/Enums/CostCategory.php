@@ -7,6 +7,7 @@ enum CostCategory: string
     case Work = 'work';
     case Transfer = 'transfer';
     case Transport = 'transport';
+    case Parts = 'parts';
     case Other = 'other';
 
     public function label(): string
@@ -15,6 +16,7 @@ enum CostCategory: string
             self::Work => 'Lavorazione',
             self::Transfer => 'Voltura',
             self::Transport => 'Trasporto',
+            self::Parts => 'Ricambi',
             self::Other => 'Altro',
         };
     }

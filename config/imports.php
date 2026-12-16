@@ -2,6 +2,7 @@
 
 use App\Services\Imports\Parsers\Auto1ContractParser;
 use App\Services\Imports\Parsers\GenericIdentifiersParser;
+use App\Services\Imports\Parsers\Invoices\FibeRicambiInvoiceParser;
 
 /*
  * Importazione documenti di acquisto (Fase 7).
@@ -26,5 +27,16 @@ return [
     'parsers' => [
         Auto1ContractParser::class,
         GenericIdentifiersParser::class,
+    ],
+    // Layout per sezione, scelti nella tendina prima di caricare il file. Per un nuovo fornitore
+    // basta un parser che implementa SupplierInvoiceParser e una voce qui sotto.
+    'layouts' => [
+        'vehicle_contract' => [
+            'auto1' => ['label' => 'Contratto AUTO1', 'parser' => Auto1ContractParser::class],
+            'generic' => ['label' => 'Altro documento (solo telaio, targa, km e immatricolazione)', 'parser' => GenericIdentifiersParser::class],
+        ],
+        'supplier_invoice' => [
+            'fibe_ricambi' => ['label' => 'FI.BE. Ricambi (fattura con le targhe)', 'parser' => FibeRicambiInvoiceParser::class],
+        ],
     ],
 ];

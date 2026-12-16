@@ -44,4 +44,9 @@ class Supplier extends Model
     {
         return $this->hasMany(WorkOrder::class);
     }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(SupplierProduct::class);
+    }
 }

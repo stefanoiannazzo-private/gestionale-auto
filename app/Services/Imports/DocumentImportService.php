@@ -2,6 +2,7 @@
 
 namespace App\Services\Imports;
 
+use App\Enums\DocumentKind;
 use App\Enums\ImportStatus;
 use App\Jobs\ProcessDocumentImport;
 use App\Models\DocumentImport;
@@ -9,6 +10,7 @@ use App\Models\StockEntry;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\Audit\AuditLogger;
+use App\Services\Imports\Parsers\Invoices\SupplierInvoiceParser;
 use App\Services\Imports\Parsers\PurchaseDocumentParser;
 use App\Services\Vehicles\DocumentService;
 use App\Services\Vehicles\VehicleService;
@@ -37,16 +39,25 @@ class DocumentImportService
         private readonly AuditLogger $audit,
     ) {}
 
-    public function upload(UploadedFile $file, User $by): DocumentImport
+    /** @param  ?string  $layout  layout scelto nella tendina (chiave di config('imports.layouts')); null = riconoscimento automatico */
+    public function upload(UploadedFile $file, User $by, DocumentKind $kind = DocumentKind::VehicleContract, ?string $layout = null): DocumentImport
     {
+        if ($layout !== null && ! array_key_exists($layout, $kind->layouts())) {
+            throw new ImportException('Tipo di documento non disponibile.');
+        }
+        if ($kind === DocumentKind::SupplierInvoice && $layout === null) {
+            throw new ImportException('Scegli il fornitore della fattura.');
+        }
         $mime = (string) $file->getMimeType(); // tipo rilevato dal contenuto
         $ext = $mime === 'application/pdf' ? 'pdf' : ($mime === 'image/png' ? 'png' : 'jpg');
         $path = $this->storage->put('imports/'.Str::uuid()->toString().'.'.$ext, file_get_contents($file->getRealPath()));
 
         try {
-            $import = DB::transaction(function () use ($file, $by, $path, $mime) {
+            $import = DB::transaction(function () use ($file, $by, $path, $mime, $kind, $layout) {
                 $import = new DocumentImport;
                 $import->forceFill([
+                    'kind' => $kind->value,
+                    'layout' => $layout,
                     'path' => $path,
                     'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
                     'mime' => $mime,
@@ -54,7 +65,7 @@ class DocumentImportService
                     'sha256' => hash_file('sha256', $file->getRealPath()),
                     'created_by' => $by->id,
                 ])->save();
-                $this->audit->log('import.uploaded', $import);
+                $this->audit->log('import.uploaded', $import, array_filter(['kind' => $kind->value, 'layout' => $layout]));
 
                 return $import;
             });
@@ -96,7 +107,10 @@ class DocumentImportService
         try {
             $this->store($import, $this->extractor->extract($this->storage->disk()->path($import->path), $import->mime), $warnings);
         } catch (ImportException $e) {
-            $this->fail($import, $e->getMessage(), $warnings);
+            $message = $import->isInvoice() && str_contains($e->getMessage(), 'scansione')
+                ? 'La fattura è una scansione o una foto: per leggerla serve il PDF originale ricevuto dal fornitore (quello con il testo).'
+                : $e->getMessage();
+            $this->fail($import, $message, $warnings);
         } catch (Throwable $e) {
             report($e);
             $this->fail($import, 'Errore imprevisto durante la lettura. Puoi riprovare o inserire i dati a mano.', $warnings);
@@ -111,7 +125,7 @@ class DocumentImportService
     {
         DB::transaction(function () use ($import, $text) {
             $locked = DocumentImport::query()->whereKey($import->id)->lockForUpdate()->firstOrFail();
-            if (! in_array($locked->status, [ImportStatus::Failed, ImportStatus::NeedsReview], true)) {
+            if (! in_array($locked->status, [ImportStatus::Failed, ImportStatus::NeedsReview], true) || $locked->isInvoice()) {
                 throw new ImportException('Questa importazione non si può più rileggere.');
             }
             $clean = trim(preg_replace('/[ \t\x{00A0}]{2,}/u', ' ', str_replace(["\r\n", "\r"], "\n", $text)) ?? $text);
@@ -126,7 +140,15 @@ class DocumentImportService
     /** @param  list<string>  $warnings */
     private function store(DocumentImport $import, ExtractedText $text, array $warnings): void
     {
-        $parser = $this->parserFor($text->text);
+        if ($import->isInvoice()) {
+            $this->storeInvoice($import, $text, $warnings);
+
+            return;
+        }
+        $parser = $this->parserFor($text->text, $import->layout);
+        if ($import->layout !== null && ! $parser->supports($text->text)) {
+            $warnings[] = 'Il documento non sembra un «'.(DocumentKind::VehicleContract->layouts()[$import->layout]['label'] ?? $import->layout).'»: controlla di aver scelto il tipo giusto.';
+        }
         $parsed = $parser->parse($text->text);
         $fields = [];
         foreach ($parsed->fields as $key => $value) {
@@ -201,6 +223,9 @@ class DocumentImportService
             $locked = DocumentImport::query()->whereKey($import->id)->lockForUpdate()->firstOrFail();
             if (! $locked->status->isOpen()) {
                 throw new ImportException('Questa importazione è già stata confermata o scartata.');
+            }
+            if ($locked->isInvoice()) {
+                throw new ImportException('Questa è una fattura: si conferma dalla sua pagina.');
             }
 
             $entry = match ($mode) {
@@ -299,8 +324,37 @@ class DocumentImportService
         return $this->vehicles->save($entry, $data, $by, $withEconomics)['entry'];
     }
 
-    private function parserFor(string $text): PurchaseDocumentParser
+    /** @param  list<string>  $warnings */
+    private function storeInvoice(DocumentImport $import, ExtractedText $text, array $warnings): void
     {
+        $layout = DocumentKind::SupplierInvoice->layouts()[$import->layout] ?? null;
+        $parser = $layout ? app($layout['parser']) : null;
+        if (! $parser instanceof SupplierInvoiceParser) {
+            throw new ImportException('Layout della fattura non disponibile.');
+        }
+        if (! $parser->supports($text->text)) {
+            $warnings[] = 'Il documento non sembra una fattura «'.$layout['label'].'»: controlla di aver scelto il fornitore giusto.';
+        }
+        $parsed = $parser->parse($text->text);
+
+        $import->forceFill([
+            'status' => ImportStatus::NeedsReview,
+            'text_source' => $text->source,
+            'extracted_text' => $text->text,
+            'parser' => $parser->name(),
+            'fields' => [],
+            'details' => $parsed->toDetails('Fattura '.$layout['label']),
+            'warnings' => [...$warnings, ...$text->warnings, ...$parsed->warnings],
+            'error' => null,
+            'processed_at' => now(),
+        ])->save();
+    }
+
+    private function parserFor(string $text, ?string $layout = null): PurchaseDocumentParser
+    {
+        if ($layout !== null && ($class = DocumentKind::VehicleContract->layouts()[$layout]['parser'] ?? null)) {
+            return app($class);
+        }
         foreach (config('imports.parsers') as $class) {
             $parser = app($class);
             if ($parser->supports($text)) {

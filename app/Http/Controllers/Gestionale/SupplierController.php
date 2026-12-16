@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Gestionale;
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
+use App\Models\SupplierProduct;
 use App\Models\WorkOrder;
 use App\Services\Audit\AuditLogger;
+use App\Support\Money;
 use App\Support\Presenters\CostPresenter;
 use App\Support\Tenancy\TenantContext;
 use App\Support\Validation\ItalianIds;
@@ -72,7 +74,27 @@ class SupplierController extends Controller
                 ->map(fn (WorkOrder $w) => CostPresenter::workOrder($w, withVehicle: true, withSupplier: false)),
             'worksAvailable' => true,
             'canCosts' => request()->user()->hasPermission(Permission::CostsManage),
+            // Lista prodotti del fornitore (a mano o dalle fatture importate); prezzi solo con i dati economici.
+            'products' => $this->products($supplier, $economics = request()->user()->hasPermission(Permission::EconomicsView)),
+            'canEconomics' => $economics,
         ]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function products(Supplier $supplier, bool $economics): array
+    {
+        return $supplier->products()->orderBy('description')->limit(2000)->get()->map(fn (SupplierProduct $p) => [
+            'id' => $p->id,
+            'code' => $p->code,
+            'description' => $p->description,
+            'unit' => $p->unit,
+            'price' => $economics && $p->last_price_cents !== null ? Money::toInput($p->last_price_cents) : null,
+            'vat_rate' => $economics && $p->last_vat_rate_bp !== null ? (int) ($p->last_vat_rate_bp / 100) : null,
+            'last_purchased_on' => $p->last_purchased_on?->toDateString(),
+            'times_purchased' => $p->times_purchased,
+            'source' => $p->source,
+            'notes' => $p->notes,
+        ])->values()->all();
     }
 
     public function edit(Supplier $supplier): Response

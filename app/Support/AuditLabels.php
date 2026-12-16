@@ -81,6 +81,10 @@ final class AuditLabels
         'import.confirmed' => 'Dati importati confermati',
         'import.read_in_browser' => 'Scansione letta nel browser',
         'import.discarded' => 'Importazione scartata',
+        'import.invoice_confirmed' => 'Fattura fornitore importata: spese registrate sui veicoli',
+        'supplier_product.created' => 'Prodotto aggiunto alla lista del fornitore',
+        'supplier_product.updated' => 'Prodotto del fornitore modificato',
+        'supplier_product.deleted' => 'Prodotto tolto dalla lista del fornitore',
     ];
 
     public static function label(string $action): string

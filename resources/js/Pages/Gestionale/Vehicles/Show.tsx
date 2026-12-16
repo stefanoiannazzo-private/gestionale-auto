@@ -595,12 +595,15 @@ function CostsTab({ base, gestionalePath, canCosts, works, costs, summary }: Pro
                         <Card
                             title="Altre spese"
                             actions={
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap justify-end gap-2">
                                     <Link href={`${base}/spese/nuova?categoria=transfer`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
                                         + Voltura
                                     </Link>
                                     <Link href={`${base}/spese/nuova?categoria=transport`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
                                         + Trasporto
+                                    </Link>
+                                    <Link href={`${base}/spese/nuova?categoria=parts`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
+                                        + Ricambi
                                     </Link>
                                     <Link href={`${base}/spese/nuova?categoria=other`} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-50">
                                         + Altro
@@ -609,7 +612,7 @@ function CostsTab({ base, gestionalePath, canCosts, works, costs, summary }: Pro
                             }
                         >
                             {others.length === 0 ? (
-                                <EmptyState>Nessuna spesa di voltura, trasporto o altro.</EmptyState>
+                                <EmptyState>Nessuna spesa di voltura, trasporto, ricambi o altro.</EmptyState>
                             ) : (
                                 <ul className="divide-y divide-neutral-100">
                                     {others.map((c) => (

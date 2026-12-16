@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers\Gestionale;
 
+use App\Enums\DocumentKind;
 use App\Enums\ImportStatus;
 use App\Enums\Permission;
 use App\Enums\VehicleType;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentImport;
 use App\Models\StockEntry;
+use App\Models\Supplier;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\Audit\AuditLogger;
 use App\Services\Imports\DocumentImportService;
 use App\Services\Imports\ImportException;
 use App\Services\Imports\Ocr\OcrEngine;
+use App\Services\Imports\SupplierInvoiceImporter;
 use App\Services\Vehicles\MakeCatalog;
 use App\Support\Money;
 use App\Support\Tenancy\TenantStorage;
@@ -37,12 +41,29 @@ class DocumentImportController extends Controller
         private readonly TenantStorage $storage,
         private readonly AuditLogger $audit,
         private readonly MakeCatalog $catalog,
+        private readonly SupplierInvoiceImporter $invoices,
     ) {}
+
+    /** Le fatture mostrano importi e registrano spese: servono entrambi i permessi. */
+    private function canInvoices(User $user): bool
+    {
+        return $user->hasPermission(Permission::EconomicsView) && $user->hasPermission(Permission::CostsManage);
+    }
+
+    /** @return list<array{value: string, label: string}> */
+    private function layoutOptions(DocumentKind $kind): array
+    {
+        return array_map(fn ($k, $l) => ['value' => $k, 'label' => $l['label']], array_keys($kind->layouts()), $kind->layouts());
+    }
 
     public function index(Request $request): Response
     {
         $status = $request->query('stato');
+        $kind = DocumentKind::fromSlug($request->query('sezione'));
+        $canInvoices = $this->canInvoices($request->user());
         $imports = DocumentImport::query()->with(['creator', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model'])
+            ->where('kind', $kind->value)
+            ->when($kind === DocumentKind::SupplierInvoice && ! $canInvoices, fn ($q) => $q->whereRaw('1 = 0'))
             ->when(in_array($status, array_column(ImportStatus::cases(), 'value'), true), fn ($q) => $q->where('status', $status))
             ->orderByRaw("FIELD(status, 'needs_review', 'failed', 'processing', 'queued', 'confirmed', 'discarded')")
             ->orderByDesc('id')->paginate(25)->withQueryString()
@@ -53,12 +74,19 @@ class DocumentImportController extends Controller
                 'original_name' => $i->original_name,
                 'created_at' => $i->created_at?->toIso8601String(),
                 'created_by' => $i->creator?->name,
-                'found' => count($i->fields ?? []),
+                'found' => $i->isInvoice() ? count($i->details['lines'] ?? []) : count($i->fields ?? []),
                 'vehicle' => $i->stockEntry ? ['id' => $i->stockEntry->id, 'title' => $i->stockEntry->displayTitle()] : null,
+                'layout' => $kind->layouts()[$i->layout]['label'] ?? null,
+                'invoice' => $i->isInvoice() && ! empty($i->details['number']) ? 'Fattura n. '.$i->details['number'].(! empty($i->details['date']) ? ' del '.date('d/m/Y', strtotime($i->details['date'])) : '') : null,
             ]);
 
         return Inertia::render('Gestionale/Imports/Index', [
             'imports' => $imports,
+            'section' => $kind->slug(),
+            'sections' => array_values(array_filter(array_map(fn (DocumentKind $k) => ['value' => $k->slug(), 'label' => $k->label()], DocumentKind::cases()),
+                fn ($o) => $o['value'] !== 'fatture' || $canInvoices)),
+            'layouts' => $this->layoutOptions($kind),
+            'canInvoices' => $canInvoices,
             'filters' => ['stato' => $status],
             'statusOptions' => ImportStatus::options(),
             'ocrActive' => app(OcrEngine::class)->name() !== 'none',
@@ -68,10 +96,16 @@ class DocumentImportController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $kind = DocumentKind::fromSlug($request->input('sezione'));
+        abort_if($kind === DocumentKind::SupplierInvoice && ! $this->canInvoices($request->user()), 403);
         $request->validate([
+            // Per i contratti il tipo è sempre proposto dalla tendina; senza, resta il riconoscimento automatico.
+            'layout' => [Rule::requiredIf($kind === DocumentKind::SupplierInvoice), 'nullable', 'string', Rule::in(array_keys($kind->layouts()))],
             'files' => ['required', 'array', 'min:1', 'max:10'],
             'files.*' => ['file', 'mimetypes:'.implode(',', config('imports.mimes')), 'max:'.config('imports.max_kb')],
         ], [
+            'layout.required' => $kind === DocumentKind::SupplierInvoice ? 'Scegli il fornitore della fattura.' : 'Scegli il tipo di contratto.',
+            'layout.in' => 'Tipo di documento non disponibile.',
             'files.required' => 'Scegli almeno un documento.',
             'files.*.mimetypes' => 'Formato non ammesso: carica PDF, JPEG o PNG.',
             'files.*.max' => 'Il file supera la dimensione massima consentita.',
@@ -79,18 +113,21 @@ class DocumentImportController extends Controller
 
         $created = [];
         foreach ($request->file('files') as $file) {
-            $created[] = $this->imports->upload($file, $request->user());
+            $created[] = $this->imports->upload($file, $request->user(), $kind, $request->input('layout') ?: null);
         }
 
         if (count($created) === 1) {
             return redirect()->route('gestionale.imports.show', $created[0])->with('status', 'Documento caricato: la lettura è in corso.');
         }
 
-        return redirect()->route('gestionale.imports.index')->with('status', count($created).' documenti caricati: la lettura è in corso.');
+        return redirect()->route('gestionale.imports.index', ['sezione' => $kind->slug()])->with('status', count($created).' documenti caricati: la lettura è in corso.');
     }
 
     public function show(Request $request, DocumentImport $import): Response
     {
+        if ($import->isInvoice()) {
+            return $this->showInvoice($request, $import);
+        }
         $user = $request->user();
         $economics = $user->hasPermission(Permission::EconomicsView);
         $import->load(['creator', 'confirmer', 'stockEntry.vehicle.make', 'stockEntry.vehicle.model']);
@@ -151,8 +188,9 @@ class DocumentImportController extends Controller
         ]);
     }
 
-    public function file(DocumentImport $import): StreamedResponse
+    public function file(Request $request, DocumentImport $import): StreamedResponse
     {
+        abort_if($import->isInvoice() && ! $this->canInvoices($request->user()), 403);
         abort_unless($this->storage->owns($import->path) && $this->storage->disk()->exists($import->path), 404);
         $this->audit->log('import.viewed', $import);
 
@@ -164,8 +202,9 @@ class DocumentImportController extends Controller
         ]);
     }
 
-    public function retry(DocumentImport $import): RedirectResponse
+    public function retry(Request $request, DocumentImport $import): RedirectResponse
     {
+        abort_if($import->isInvoice() && ! $this->canInvoices($request->user()), 403);
         try {
             $this->imports->retry($import);
         } catch (ImportException $e) {
@@ -231,15 +270,118 @@ class DocumentImportController extends Controller
         return back()->with('status', 'Scansione letta: controlla i dati proposti.');
     }
 
-    public function discard(DocumentImport $import): RedirectResponse
+    public function discard(Request $request, DocumentImport $import): RedirectResponse
     {
+        abort_if($import->isInvoice() && ! $this->canInvoices($request->user()), 403);
         try {
             $this->imports->discard($import);
         } catch (ImportException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('gestionale.imports.index')->with('status', 'Importazione scartata: il file è stato eliminato.');
+        return redirect()->route('gestionale.imports.index', ['sezione' => $import->isInvoice() ? 'fatture' : 'contratti'])->with('status', 'Importazione scartata: il file è stato eliminato.');
+    }
+
+    /** Revisione di una fattura fornitore: righe raggruppate per targa, veicolo trovato, fornitore. */
+    private function showInvoice(Request $request, DocumentImport $import): Response
+    {
+        abort_unless($this->canInvoices($request->user()), 403);
+        $import->load(['creator', 'confirmer']);
+        $d = $import->details ?? [];
+        $money = fn ($c) => $c === null ? null : number_format(((int) $c) / 100, 2, ',', '.');
+        $entries = $import->status->isOpen() ? $this->invoices->entriesForPlates($d) : [];
+        $entry = fn (?StockEntry $e) => $e ? ['id' => $e->id, 'title' => $e->displayTitle(), 'plate' => $e->vehicle?->plate, 'sold' => ! $e->isOpen()] : null;
+        $match = $import->status->isOpen() ? $this->invoices->supplierFor($d) : null;
+        $duplicate = $import->status->isOpen() ? $this->invoices->alreadyConfirmed($import) : null;
+        $result = $d['result'] ?? null;
+
+        return Inertia::render('Gestionale/Imports/Invoice', [
+            'import' => [
+                'id' => $import->id,
+                'status' => $import->status->value,
+                'status_label' => $import->status->label(),
+                'open' => $import->status === ImportStatus::NeedsReview,
+                'failed' => $import->status === ImportStatus::Failed,
+                'original_name' => $import->original_name,
+                'mime' => $import->mime,
+                'file_url' => route('gestionale.imports.file', $import, false),
+                'layout' => DocumentKind::SupplierInvoice->layouts()[$import->layout]['label'] ?? $import->layout,
+                'parser' => $import->parser,
+                'extracted_text' => $import->extracted_text,
+                'warnings' => $import->warnings ?? [],
+                'error' => $import->error,
+                'created_at' => $import->created_at?->toIso8601String(),
+                'created_by' => $import->creator?->name,
+                'confirmed_at' => $import->confirmed_at?->toIso8601String(),
+                'confirmed_by' => $import->confirmer?->name,
+            ],
+            'invoice' => $d === [] ? null : [
+                'supplier' => $d['supplier']['name'] ?? null,
+                'supplier_vat' => $d['supplier']['vat_number'] ?? null,
+                'number' => $d['number'] ?? null,
+                'date' => $d['date'] ?? null,
+                'net' => $money($d['net_cents'] ?? null),
+                'vat' => $money($d['vat_cents'] ?? null),
+                'total' => $money($d['total_cents'] ?? null),
+                'lines' => array_map(fn ($l, $i) => [
+                    'index' => $i,
+                    'code' => $l['code'] ?? null,
+                    'description' => (string) ($l['description'] ?? ''),
+                    'quantity' => trim(($l['quantity'] ?? '').' '.($l['unit'] ?? '')),
+                    'unit_price' => $money($l['unit_price_cents'] ?? null),
+                    'discount' => $l['discount'] ?? null,
+                    'amount' => $money($l['amount_cents'] ?? null),
+                    'vat_rate' => isset($l['vat_rate_bp']) ? (int) ($l['vat_rate_bp'] / 100) : null,
+                    'plate' => $l['plate'] ?? null,
+                    'plate_note' => $l['plate_note'] ?? null,
+                ], $d['lines'] ?? [], array_keys($d['lines'] ?? [])),
+            ],
+            'plates' => array_map(fn ($p) => ['plate' => $p, 'entry' => $entry($entries[$p])], array_keys($entries)),
+            'supplierMatch' => $match ? ['id' => $match->id, 'name' => $match->company_name, 'archived' => $match->archived_at !== null] : null,
+            'suppliers' => $import->status->isOpen() ? Supplier::query()->active()->orderBy('company_name')->get(['id', 'company_name'])
+                ->map(fn (Supplier $s) => ['value' => $s->id, 'label' => $s->company_name])->values() : [],
+            'openEntries' => $import->status->isOpen() ? StockEntry::query()->with('vehicle.make', 'vehicle.model')->where('commercial_status', '<>', 'sold')
+                ->orderByDesc('id')->limit(500)->get()->map(fn (StockEntry $e) => ['value' => $e->id, 'label' => $e->optionLabel()])->values() : [],
+            'duplicate' => $duplicate ? ['id' => $duplicate->id] : null,
+            'result' => $result === null ? null : [
+                ...$result,
+                'supplier' => ($s = Supplier::query()->find($result['supplier_id'] ?? 0)) ? ['id' => $s->id, 'name' => $s->company_name] : null,
+                'costs_list' => $this->invoices->registeredCosts($import)->map(fn ($c) => [
+                    'entry_id' => $c->stock_entry_id,
+                    'vehicle' => $c->stockEntry?->displayTitle(),
+                    'plate' => $c->stockEntry?->vehicle?->plate,
+                    'description' => $c->description,
+                    'total' => $money($c->total_cents),
+                ])->values(),
+            ],
+        ]);
+    }
+
+    public function confirmInvoice(Request $request, DocumentImport $import): RedirectResponse
+    {
+        abort_unless($import->isInvoice() && $this->canInvoices($request->user()), 403);
+        $data = $request->validate([
+            'supplier_id' => ['nullable', 'integer'],
+            'create_supplier' => ['boolean'],
+            'assign' => ['array'],
+            'assign.*' => ['nullable', 'integer'],
+            'save_products' => ['boolean'],
+        ]);
+        $assign = array_filter(array_map(fn ($v) => $v === null || $v === '' ? null : (int) $v, $data['assign'] ?? []));
+
+        try {
+            $r = $this->invoices->confirm($import, $data['supplier_id'] ?? null, (bool) ($data['create_supplier'] ?? false), $assign, (bool) ($data['save_products'] ?? false), $request->user());
+        } catch (ImportException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $msg = $r['costs'] === 0 ? 'Fattura confermata: nessuna spesa registrata sui veicoli.'
+            : 'Fattura confermata: '.($r['costs'] === 1 ? '1 spesa registrata' : "{$r['costs']} spese registrate").' su '.($r['vehicles'] === 1 ? '1 veicolo' : "{$r['vehicles']} veicoli").'.';
+        if ($r['products_new'] + $r['products_updated'] > 0) {
+            $msg .= " Lista prodotti del fornitore: {$r['products_new']} nuovi, {$r['products_updated']} aggiornati.";
+        }
+
+        return redirect()->route('gestionale.imports.show', $import)->with('status', $msg);
     }
 
     /**

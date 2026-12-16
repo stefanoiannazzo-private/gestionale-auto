@@ -99,7 +99,7 @@ class CostController extends Controller
         };
 
         $data = $request->validate([
-            'category' => ['required', Rule::in([CostCategory::Transfer->value, CostCategory::Transport->value, CostCategory::Other->value])],
+            'category' => ['required', Rule::in([CostCategory::Transfer->value, CostCategory::Transport->value, CostCategory::Parts->value, CostCategory::Other->value])],
             'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')->where('tenant_id', $this->context->idOrFail())],
             'description' => [Rule::requiredIf($request->input('category') === CostCategory::Other->value), 'nullable', 'string', 'max:500'],
             'incurred_on' => ['nullable', 'date', 'before_or_equal:today'],

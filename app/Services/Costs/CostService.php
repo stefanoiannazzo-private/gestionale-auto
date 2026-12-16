@@ -76,7 +76,7 @@ class CostService
     }
 
     /**
-     * @param  array{category: string, supplier_id: ?int, description: ?string, incurred_on: ?string, kind: string, amount_cents: int, vat_mode: string, vat_rate_bp: ?int}  $data
+     * @param  array{category: string, supplier_id: ?int, description: ?string, incurred_on: ?string, kind: string, amount_cents: int, vat_mode: string, vat_rate_bp: ?int, document_import_id?: ?int}  $data
      */
     public function saveCost(StockEntry $entry, ?CostEntry $cost, array $data, User $by): CostEntry
     {
@@ -98,9 +98,10 @@ class CostService
             if ($isNew) {
                 $cost->stock_entry_id = $entry->id;
                 $cost->created_by = $by->id;
+                $cost->document_import_id = $data['document_import_id'] ?? null; // spesa nata da una fattura importata
             }
             $cost->save();
-            $this->audit->log($isNew ? 'cost.created' : 'cost.updated', $entry, ['cost_id' => $cost->id, 'category' => $cost->category->value]);
+            $this->audit->log($isNew ? 'cost.created' : 'cost.updated', $entry, array_filter(['cost_id' => $cost->id, 'category' => $cost->category->value, 'document_import_id' => $cost->document_import_id]));
 
             return $cost;
         });

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DocumentKind;
 use App\Enums\ImportStatus;
 use App\Support\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +19,7 @@ class DocumentImport extends Model
 {
     use BelongsToTenant;
 
-    protected $attributes = ['status' => 'queued', 'attempts' => 0];
+    protected $attributes = ['status' => 'queued', 'kind' => 'vehicle_contract', 'attempts' => 0];
 
     protected $hidden = ['extracted_text'];
 
@@ -34,6 +35,11 @@ class DocumentImport extends Model
             'processed_at' => 'datetime',
             'confirmed_at' => 'datetime',
         ];
+    }
+
+    public function isInvoice(): bool
+    {
+        return $this->kind === DocumentKind::SupplierInvoice->value;
     }
 
     public function stockEntry(): BelongsTo

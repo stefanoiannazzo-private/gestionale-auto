@@ -131,6 +131,11 @@ Route::middleware(['tenant.host', 'noindex'])
                 Route::put('fornitori/{supplier}', [Gestionale\SupplierController::class, 'update'])->whereNumber('supplier')->name('suppliers.update');
                 Route::post('fornitori/{supplier}/archivia', [Gestionale\SupplierController::class, 'archive'])->whereNumber('supplier')->name('suppliers.archive');
                 Route::post('fornitori/{supplier}/ripristina', [Gestionale\SupplierController::class, 'restore'])->whereNumber('supplier')->name('suppliers.restore');
+                Route::prefix('fornitori/{supplier}/prodotti')->name('suppliers.products.')->whereNumber(['supplier', 'product'])->scopeBindings()->group(function () {
+                    Route::post('/', [Gestionale\SupplierProductController::class, 'store'])->name('store');
+                    Route::put('{product}', [Gestionale\SupplierProductController::class, 'update'])->name('update');
+                    Route::delete('{product}', [Gestionale\SupplierProductController::class, 'destroy'])->name('destroy');
+                });
             });
 
             Route::middleware('can:vehicles.manage')->prefix('veicoli')->name('vehicles.')->group(function () {
@@ -242,6 +247,7 @@ Route::middleware(['tenant.host', 'noindex'])
                     Route::post('{import}/riprova', [Gestionale\DocumentImportController::class, 'retry'])->name('retry');
                     Route::post('{import}/testo-scansione', [Gestionale\DocumentImportController::class, 'readText'])->name('read-text');
                     Route::post('{import}/conferma', [Gestionale\DocumentImportController::class, 'confirm'])->name('confirm');
+                    Route::post('{import}/conferma-fattura', [Gestionale\DocumentImportController::class, 'confirmInvoice'])->name('confirm-invoice');
                     Route::post('{import}/scarta', [Gestionale\DocumentImportController::class, 'discard'])->name('discard');
                 });
             });

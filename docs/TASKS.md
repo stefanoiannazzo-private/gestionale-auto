@@ -143,3 +143,10 @@ La struttura del connettore (mapping, configurazione, diagnostica) può essere f
 
 ## Statistiche di mercato del superadmin (14/12/2026)
 - [x] `/admin/statistiche`: indicatori aggregati di tutti i rivenditori con filtro per rivenditore, periodo e tipo (auto/moto); riassunto in parole, grafici a colonne e confronto tra rivenditori. Le vendite riusano `ReportService` nel contesto di ogni tenant (`PlatformStatsService`); ingressi, stock e richieste con query dirette per `tenant_id`. Test in `tests/Feature/Platform/PlatformStatsTest.php`.
+
+## Importa documento: contratti auto e fatture fornitori (16/12/2026)
+- [x] Sezione divisa in due schede («Contratti auto», «Fatture fornitori») con la tendina del tipo/layout prima del file (D-048).
+- [x] Primo layout fattura: FI.BE. Ricambi (`FibeRicambiInvoiceParser`): righe, codici, sconti, IVA, descrizioni su più righe, gruppi per targa, controllo righe/totale imponibile.
+- [x] Conferma: righe con targa → spese «Ricambi» sul veicolo (anche assegnazione manuale), fornitore trovato per P. IVA o creato, avviso di fattura già confermata.
+- [x] Lista prodotti per fornitore (D-049), popolata dalle fatture o a mano. Test in `tests/Feature/Gestionale/SupplierInvoiceImportTest.php`.
+- [ ] Altri fornitori: un parser in `app/Services/Imports/Parsers/Invoices/` e una voce in `config/imports.php`, con una fattura di esempio.
