@@ -181,12 +181,32 @@ class SystemController extends Controller
         }
     }
 
-    /** Oscura le righe con le credenziali (AUTH e risposte in base64 del client). */
+    /**
+     * Oscura tutto ciò che il client invia dopo AUTH (utente e password in base64), con o senza
+     * il prefisso dell'orario che Symfony aggiunge a ogni riga.
+     */
     private static function redact(string $debug): array
     {
-        return collect(preg_split('/\R/', $debug))->filter()
-            ->map(fn (string $l) => preg_match('/^> (AUTH\s+\S+\s+\S+|[A-Za-z0-9+\/=]{6,})\s*$/', $l) ? '> [credenziali oscurate]' : $l)
-            ->values()->all();
+        $afterAuth = false;
+        $out = [];
+        foreach (preg_split('/\R/', $debug) ?: [] as $line) {
+            if ($line === '') {
+                continue;
+            }
+            if (preg_match('/^(\[[^\]]*\]\s*)?>\s*(.*)$/', $line, $m)) {
+                if (preg_match('/^AUTH\b/i', $m[2])) {
+                    $afterAuth = true;
+                    $line = ($m[1] ?? '').'> AUTH [oscurato]';
+                } elseif ($afterAuth) {
+                    $line = ($m[1] ?? '').'> [credenziali oscurate]';
+                }
+            } elseif (preg_match('/^(\[[^\]]*\]\s*)?<\s*(235|5\d\d)/', $line)) {
+                $afterAuth = false;
+            }
+            $out[] = $line;
+        }
+
+        return $out;
     }
 
     private function authorizeToken(Request $request): void
