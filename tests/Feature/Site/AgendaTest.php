@@ -178,11 +178,12 @@ class AgendaTest extends TestCase
         $this->assertSame($this->admin->id, $a->decided_by);
         $this->assertSame('sent', $a->customer_mail_status);
         Mail::assertSent(AppointmentUpdate::class, function (AppointmentUpdate $m) {
-            $text = $m->render();
+            // Testo semplice: niente &#039;. HTML: dati con escape, bottoni Maps e Google Calendar.
+            $m->assertSeeInText('martedì 5 gennaio 2027 alle 09:00')->assertSeeInText('Fiat Panda di prova')->assertSeeInText('Luca D\'Angelo', false);
+            $m->assertSeeInHtml('Martedì 5 gennaio 2027')->assertSeeInHtml('Luca D&#039;Angelo', false)
+                ->assertSeeInHtml('dates=20270105T080000Z%2F20270105T083000Z', false);
 
             return $m->hasTo('luca@esempio.test') && $m->kind === 'confirmed' && $m->hasReplyTo('info@alfa.test')
-                && str_contains($text, 'martedì 5 gennaio 2027 alle 09:00') && str_contains($text, 'Fiat Panda di prova')
-                && str_contains($text, 'Luca D\'Angelo') // testo semplice: niente &#039;
                 && str_contains($m->ics(), 'DTSTART:20270105T080000Z') && count($m->attachments()) === 1;
         });
         $this->assertDatabaseHas('audit_logs', ['action' => 'appointment.confirmed']);

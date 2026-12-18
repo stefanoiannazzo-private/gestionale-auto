@@ -3,6 +3,8 @@
 namespace App\Mail;
 
 use App\Models\Appointment;
+use App\Services\Site\SiteCatalog;
+use App\Support\Presenters\SiteVehiclePresenter;
 use Illuminate\Mail\Attachment;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -12,14 +14,30 @@ use Illuminate\Mail\Mailables\Envelope;
 /**
  * Al cliente: esito dell'appuntamento (confirmed, declined, cancelled). La conferma porta in allegato
  * l'evento da aggiungere al calendario (.ics). Le risposte vanno all'email del rivenditore.
- * Le viste sono testo semplice: i dati sono stampati senza escape HTML.
+ * Email HTML (cornice mail.layout, con foto del veicolo e logo incorporati) più la versione in
+ * testo semplice, dove i dati sono stampati senza escape HTML.
  *
  * @property array<string, mixed> $site
  */
 class AppointmentUpdate extends Mailable
 {
-    /** @param  array<string, mixed>  $site */
-    public function __construct(public Appointment $appointment, public string $kind, public array $site, public ?string $dealerEmail) {}
+    /**
+     * @param  array<string, mixed>  $site
+     * @param  array{data: string, mime: string}|null  $logo
+     */
+    public function __construct(
+        public Appointment $appointment,
+        public string $kind,
+        public array $site,
+        public ?string $dealerEmail,
+        public ?string $photo = null,
+        public ?array $logo = null,
+    ) {
+        // Calcolato qui, nel contesto del rivenditore (la vista può essere resa anche dopo).
+        $this->rebookUrl = $this->rebookUrl();
+    }
+
+    public string $rebookUrl;
 
     public function envelope(): Envelope
     {
@@ -39,7 +57,37 @@ class AppointmentUpdate extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'mail.appointment-update');
+        return new Content(view: 'mail.appointment-update-html', text: 'mail.appointment-update', with: [
+            'calendarUrl' => $this->googleCalendarUrl(),
+            'siteUrl' => route('root'),
+            'preheader' => $this->appointment->whenLabel().($this->appointment->vehicle_title ? ' · '.$this->appointment->vehicle_title : ''),
+        ]);
+    }
+
+    /** Evento precompilato in Google Calendar (l'allegato .ics resta per Apple e Outlook). */
+    public function googleCalendarUrl(): string
+    {
+        $a = $this->appointment;
+        $fmt = fn ($d) => $d->utc()->format('Ymd\THis\Z');
+
+        return 'https://calendar.google.com/calendar/render?'.http_build_query(array_filter([
+            'action' => 'TEMPLATE',
+            'text' => 'Appuntamento '.$this->site['name'].($a->vehicle_title ? ' · '.$a->vehicle_title : ''),
+            'dates' => $fmt($a->startsAt()).'/'.$fmt($a->endsAt()),
+            'location' => $this->site['address'],
+            'details' => $this->site['phone'] ? 'Per spostare o annullare chiama '.$this->site['phone'] : null,
+        ]), '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /** Scheda del veicolo, se ancora sul sito, altrimenti la home: da lì si sceglie un altro orario. */
+    private function rebookUrl(): string
+    {
+        $entry = $this->appointment->stockEntry;
+        if ($entry !== null && app(SiteCatalog::class)->query()->where('stock_entries.id', $entry->id)->exists()) {
+            return SiteVehiclePresenter::url($entry).'#appuntamento';
+        }
+
+        return route('root');
     }
 
     /** @return list<Attachment> */

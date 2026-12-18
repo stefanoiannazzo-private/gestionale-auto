@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Mail\AppointmentRequested;
 use App\Models\Appointment;
 use App\Models\TenantSetting;
+use App\Services\Agenda\AppointmentMailImages;
+use App\Services\Site\SiteProfile;
 use App\Support\Tenancy\TenantAware;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -26,7 +28,7 @@ class NotifyAppointment implements ShouldQueue
         $this->captureTenant();
     }
 
-    public function handle(): void
+    public function handle(SiteProfile $profile, AppointmentMailImages $images): void
     {
         $a = Appointment::query()->find($this->appointmentId);
         if ($a === null || $a->notification_status === 'sent') {
@@ -40,7 +42,9 @@ class NotifyAppointment implements ShouldQueue
         }
 
         try {
-            Mail::to($settings->email)->send(new AppointmentRequested($a, $settings->display_name ?: 'rivenditore', route('gestionale.agenda.index')));
+            Mail::to($settings->email)->send(new AppointmentRequested(
+                $a, $settings->display_name ?: 'rivenditore', route('gestionale.agenda.index'), $profile->toArray(), $images->cover($a), $images->logo(),
+            ));
             $a->forceFill(['notification_status' => 'sent', 'notified_at' => now(), 'notification_error' => null])->save();
         } catch (Throwable $e) {
             report($e);

@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Mail\AppointmentUpdate;
 use App\Models\Appointment;
 use App\Models\TenantSetting;
+use App\Services\Agenda\AppointmentMailImages;
 use App\Services\Site\SiteProfile;
 use App\Support\Tenancy\TenantAware;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -30,7 +31,7 @@ class SendAppointmentMail implements ShouldQueue
         $this->captureTenant();
     }
 
-    public function handle(SiteProfile $profile): void
+    public function handle(SiteProfile $profile, AppointmentMailImages $images): void
     {
         $a = Appointment::query()->find($this->appointmentId);
         if ($a === null || $a->status !== $this->kind || ! $a->email) {
@@ -39,7 +40,7 @@ class SendAppointmentMail implements ShouldQueue
         $settings = TenantSetting::current();
 
         try {
-            Mail::to($a->email)->send(new AppointmentUpdate($a, $this->kind, $profile->toArray(), $settings->email));
+            Mail::to($a->email)->send(new AppointmentUpdate($a, $this->kind, $profile->toArray(), $settings->email, $images->cover($a), $images->logo()));
             $a->forceFill(['customer_mail_status' => 'sent', 'customer_notified_at' => now(), 'customer_mail_error' => null])->save();
         } catch (Throwable $e) {
             report($e);
